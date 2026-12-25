@@ -3,94 +3,106 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CSC Chhattisgarh — 1 GP - 1 VLE Analytics Portal</title>
+  <title>CSC Chhattisgarh — 1 GP - 1 VLE Command Center</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <style>.tabular-nums{font-variant-numeric:tabular-nums;}</style>
 </head>
-<body class="bg-slate-50 text-slate-800 font-sans">
+<body class="bg-slate-100 text-slate-800 font-sans antialiased">
 
-  <header class="bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 text-white shadow">
-    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-      <div>
-        <h1 class="text-xl md:text-2xl font-bold">CSC Chhattisgarh — 1 GP - 1 VLE Live Analytics</h1>
-        <p class="text-xs text-blue-200 mt-0.5">Last Sync: <span id="lastUpdated">Loading...</span> • LGD Snapshot Diff Active</p>
+  <!-- Slim Sticky Command Bar -->
+  <header class="sticky top-0 z-40 bg-slate-950/95 backdrop-blur text-white border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="h-2.5 w-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+          <h1 class="text-base sm:text-lg font-bold truncate">CSC CG — 1 GP 1 VLE Command Center</h1>
+        </div>
+        <p class="text-[11px] text-slate-400 truncate">Sync: <span id="lastUpdated">Loading...</span> • <span id="diagHeaders" class="text-amber-300"></span></p>
       </div>
-      <div class="flex flex-wrap gap-2">
-        <button onclick="loadSummary(true, false, true)" class="bg-white/15 hover:bg-white/25 text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-white/20">🔄 Refresh</button>
-        <button onclick="loadSummary(true, true, true)" class="bg-indigo-500 hover:bg-indigo-600 text-xs sm:text-sm px-3 py-1.5 rounded-lg font-medium">📌 Save Snapshot</button>
-        <button onclick="copyWhatsAppBrief()" class="bg-teal-500 hover:bg-teal-600 text-xs sm:text-sm px-3 py-1.5 rounded-lg font-medium">📋 WhatsApp Brief</button>
-        <button onclick="downloadDistrictExcel()" class="bg-emerald-500 hover:bg-emerald-600 text-xs sm:text-sm px-3 py-1.5 rounded-lg font-medium">📥 District Excel</button>
-        <button onclick="downloadReviewPdf()" class="bg-rose-500 hover:bg-rose-600 text-xs sm:text-sm px-3 py-1.5 rounded-lg font-medium">📄 Review PDF</button>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <select id="globalDistrict" onchange="onGlobalDistrictChange()" class="bg-slate-900 border border-slate-700 text-white rounded-lg px-2.5 py-1.5 text-xs sm:text-sm max-w-[180px]">
+          <option value="">All Districts (State)</option>
+        </select>
+        <button onclick="loadSummary(true,false)" class="bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-slate-700">Refresh</button>
+        <button onclick="loadSummary(true,true)" class="bg-blue-600 hover:bg-blue-500 text-xs sm:text-sm px-3 py-1.5 rounded-lg font-medium">Save Snapshot</button>
+        <button onclick="copyWhatsAppBrief()" class="bg-emerald-600 hover:bg-emerald-500 text-xs sm:text-sm px-3 py-1.5 rounded-lg font-medium hidden sm:inline-block">WA Brief</button>
+        <details class="relative">
+          <summary class="list-none cursor-pointer bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-slate-700">Export ▾</summary>
+          <div class="absolute right-0 mt-1.5 w-48 bg-white text-slate-800 rounded-xl shadow-lg border py-1 text-xs z-50">
+            <button onclick="downloadDistrictActionPack()" class="w-full text-left px-3 py-2 hover:bg-slate-50">District Excel Pack</button>
+            <button onclick="downloadDistrictExcel()" class="w-full text-left px-3 py-2 hover:bg-slate-50">State District Summary</button>
+            <button onclick="downloadReviewPdf()" class="w-full text-left px-3 py-2 hover:bg-slate-50">Review PDF (Landscape)</button>
+          </div>
+        </details>
       </div>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
-    <div id="statusMsg" class="hidden p-3 rounded-lg text-sm font-medium"></div>
+  <main class="max-w-7xl mx-auto px-4 py-4 space-y-4">
+    <div id="statusMsg" class="hidden px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium"></div>
 
-    <!-- District Team Quick Bar -->
-    <section class="bg-white p-3.5 rounded-xl border shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
-      <div>
-        <h2 class="text-sm font-bold text-slate-800">🏢 District Team Quick Action</h2>
-        <p class="text-xs text-slate-500">Apna jila chunein, Vacant GP fill-up karein ya Excel Pack / PDF nikaalein</p>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <select id="globalDistrict" onchange="onGlobalDistrictChange()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm font-medium min-w-[210px] bg-slate-50">
-          <option value="">-- Select Your District --</option>
-        </select>
-        <button onclick="downloadDistrictActionPack()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm px-3.5 py-2 rounded-lg font-medium">📥 Excel Pack</button>
-        <button onclick="downloadReviewPdf()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm px-3.5 py-2 rounded-lg font-medium">📄 Review PDF</button>
-      </div>
-    </section>
-
-    <!-- KPI Row -->
-    <section class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-      <button onclick="openDrilldown(getActiveDistrict(), 'ALL', 'Total GPs')" class="text-left bg-white p-3 rounded-xl border hover:shadow-sm transition"><p class="text-[11px] text-slate-500">Total GPs</p><p id="kpiTotal" class="text-xl font-bold underline decoration-slate-300 mt-0.5">-</p></button>
-      <button onclick="openDrilldown(getActiveDistrict(), 'ACTIVE', 'Active VLEs')" class="text-left bg-white p-3 rounded-xl border hover:shadow-sm transition"><p class="text-[11px] text-slate-500">Active</p><p id="kpiActive" class="text-xl font-bold text-emerald-600 underline decoration-emerald-200 mt-0.5">-</p></button>
-      <button onclick="openDrilldown(getActiveDistrict(), 'ACTIVE_GROWTH', 'Active Growth')" class="text-left bg-white p-3 rounded-xl border hover:shadow-sm transition"><p class="text-[11px] text-slate-500">Active Growth</p><p id="kpiGrowth" class="text-xl font-bold text-teal-600 underline decoration-teal-200 mt-0.5">-</p></button>
-      <button onclick="openDrilldown(getActiveDistrict(), 'DROPPED_ACTIVE', 'Dropped Active')" class="text-left bg-white p-3 rounded-xl border hover:shadow-sm transition"><p class="text-[11px] text-slate-500">Dropped Active</p><p id="kpiDropped" class="text-xl font-bold text-orange-600 underline decoration-orange-200 mt-0.5">-</p></button>
-      <button onclick="openDrilldown(getActiveDistrict(), 'VACANT', 'Vacant GPs')" class="text-left bg-white p-3 rounded-xl border hover:shadow-sm transition"><p class="text-[11px] text-slate-500">Vacant</p><p id="kpiVacant" class="text-xl font-bold text-rose-600 underline decoration-rose-200 mt-0.5">-</p></button>
-      <button onclick="openDrilldown(getActiveDistrict(), 'DM_ADDED', 'Added by DM')" class="text-left bg-white p-3 rounded-xl border hover:shadow-sm transition"><p class="text-[11px] text-slate-500">Added by DM</p><p id="kpiDmAdded" class="text-xl font-bold text-sky-700 underline decoration-sky-200 mt-0.5">-</p></button>
-      <button onclick="openDrilldown(getActiveDistrict(), 'ADSK_INACTIVE', 'ADSK Inactive')" class="text-left bg-white p-3 rounded-xl border hover:shadow-sm transition"><p class="text-[11px] text-slate-500">ADSK Inactive</p><p id="kpiAdskInact" class="text-xl font-bold text-purple-700 underline decoration-purple-200 mt-0.5">-</p></button>
-      <button onclick="openDrilldown(getActiveDistrict(), 'TXN_ACTIVE', 'Cur Vol GPs')" class="text-left bg-white p-3 rounded-xl border hover:shadow-sm transition"><p class="text-[11px] text-slate-500">Cur Vol</p><p id="kpiAmt" class="text-xl font-bold text-indigo-700 underline decoration-indigo-200 mt-0.5">-</p></button>
+    <!-- Dense KPI Strip -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 tabular-nums">
+      <button onclick="openDrilldown(getActiveDistrict(),'ALL','Total GPs')" class="bg-white p-3 rounded-lg border border-l-4 border-l-slate-700 text-left hover:bg-slate-50"><p class="text-[11px] text-slate-500">Total GPs</p><p id="kpiTotal" class="text-lg font-bold underline decoration-slate-300">-</p></button>
+      <button onclick="openDrilldown(getActiveDistrict(),'ACTIVE','Active VLEs')" class="bg-white p-3 rounded-lg border border-l-4 border-l-emerald-600 text-left hover:bg-slate-50"><p class="text-[11px] text-slate-500">Active</p><p id="kpiActive" class="text-lg font-bold text-emerald-700 underline decoration-emerald-200">-</p></button>
+      <button onclick="openDrilldown(getActiveDistrict(),'ACTIVE_GROWTH','Active Growth')" class="bg-white p-3 rounded-lg border border-l-4 border-l-teal-500 text-left hover:bg-slate-50"><p class="text-[11px] text-slate-500">Active Growth</p><p id="kpiGrowth" class="text-lg font-bold text-teal-700 underline decoration-teal-200">-</p></button>
+      <button onclick="openDrilldown(getActiveDistrict(),'DROPPED_ACTIVE','Dropped Active')" class="bg-white p-3 rounded-lg border border-l-4 border-l-orange-500 text-left hover:bg-slate-50"><p class="text-[11px] text-slate-500">Dropped Active</p><p id="kpiDropped" class="text-lg font-bold text-orange-700 underline decoration-orange-200">-</p></button>
+      <button onclick="openDrilldown(getActiveDistrict(),'VACANT','Vacant GPs')" class="bg-white p-3 rounded-lg border border-l-4 border-l-rose-600 text-left hover:bg-slate-50"><p class="text-[11px] text-slate-500">Vacant</p><p id="kpiVacant" class="text-lg font-bold text-rose-700 underline decoration-rose-200">-</p></button>
+      <button onclick="openDrilldown(getActiveDistrict(),'DM_ADDED','Added by DM')" class="bg-white p-3 rounded-lg border border-l-4 border-l-sky-600 text-left hover:bg-slate-50"><p class="text-[11px] text-slate-500">Added by DM</p><p id="kpiDmAdded" class="text-lg font-bold text-sky-700 underline decoration-sky-200">-</p></button>
+      <button onclick="openDrilldown(getActiveDistrict(),'ADSK_INACTIVE','ADSK Inactive')" class="bg-white p-3 rounded-lg border border-l-4 border-l-purple-600 text-left hover:bg-slate-50"><p class="text-[11px] text-slate-500">ADSK Inactive</p><p id="kpiAdskInact" class="text-lg font-bold text-purple-700 underline decoration-purple-200">-</p></button>
+      <button onclick="openDrilldown(getActiveDistrict(),'TXN_ACTIVE','Cur Vol GPs')" class="bg-white p-3 rounded-lg border border-l-4 border-l-indigo-600 text-left hover:bg-slate-50"><p class="text-[11px] text-slate-500">Cur Vol</p><p id="kpiAmt" class="text-lg font-bold text-indigo-700 underline decoration-indigo-200">-</p></button>
     </section>
 
     <!-- Tabs -->
-    <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
-      <button onclick="switchTab('overview')" id="tab-overview" class="tab-btn bg-blue-900 text-white px-3.5 py-2 rounded-lg text-sm font-medium">Executive Overview</button>
-      <button onclick="switchTab('districts')" id="tab-districts" class="tab-btn bg-white text-slate-700 border px-3.5 py-2 rounded-lg text-sm font-medium">District Risk & Growth</button>
-      <button onclick="switchTab('explorer')" id="tab-explorer" class="tab-btn bg-white text-slate-700 border px-3.5 py-2 rounded-lg text-sm font-medium">GP Explorer & Vacant Mapping</button>
+    <div class="flex gap-2">
+      <button onclick="switchTab('overview')" id="tab-overview" class="tab-btn bg-slate-900 text-white px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium">Command Overview</button>
+      <button onclick="switchTab('districts')" id="tab-districts" class="tab-btn bg-white text-slate-700 border px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium">District Matrix</button>
+      <button onclick="switchTab('explorer')" id="tab-explorer" class="tab-btn bg-white text-slate-700 border px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium">GP Explorer & Vacant Mapping</button>
     </div>
 
-    <!-- Tab 1: Overview -->
-    <section id="view-overview" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <div class="bg-white p-4 rounded-xl border"><h2 class="text-sm font-semibold mb-2">Top 10 Risk Score Districts</h2><canvas id="cRisk" height="220"></canvas></div>
-      <div class="bg-white p-4 rounded-xl border"><h2 class="text-sm font-semibold mb-2">Snapshot History (Active VLEs)</h2><canvas id="cHistory" height="220"></canvas></div>
+    <!-- Split Workspace: Overview -->
+    <section id="view-overview" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-8 space-y-4">
+        <div class="bg-white p-4 rounded-xl border"><h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">Top 10 Risk Score Districts</h2><canvas id="cRisk" height="145"></canvas></div>
+        <div class="bg-white p-4 rounded-xl border"><h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">Snapshot History (Active VLEs)</h2><canvas id="cHistory" height="125"></canvas></div>
+      </div>
+      <aside class="lg:col-span-4 space-y-4">
+        <div class="bg-white p-4 rounded-xl border">
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">Selected District Card</h3>
+          <div id="districtCard" class="text-xs text-slate-600 space-y-1.5">State-wide view active. Select a district in top bar for quick actions.</div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border">
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-rose-700 mb-2">Highest Dropped Active (Watchlist)</h3>
+          <ul id="moversDown" class="divide-y divide-slate-100 text-xs tabular-nums"></ul>
+        </div>
+      </aside>
     </section>
 
-    <!-- Tab 2: District Table -->
+    <!-- District Matrix -->
     <section id="view-districts" class="hidden bg-white rounded-xl border overflow-hidden">
-      <div class="p-4 border-b flex flex-col sm:flex-row justify-between gap-2">
-        <h2 class="font-semibold">District Performance — Active Growth, Dropped Active & DM Additions</h2>
-        <input id="distSearch" oninput="renderDistrictTable()" type="text" placeholder="Search district..." class="border rounded-lg px-3 py-1.5 text-sm w-full sm:w-64" />
+      <div class="p-3.5 border-b flex flex-col sm:flex-row justify-between gap-2">
+        <h2 class="text-sm font-semibold">District Risk, Active Growth & Dropped Active</h2>
+        <input id="distSearch" oninput="debouncedDistrictRender()" type="text" placeholder="Search district..." class="border rounded-lg px-3 py-1.5 text-xs sm:text-sm w-full sm:w-64" />
       </div>
       <div class="overflow-x-auto">
-        <table class="w-full text-xs sm:text-sm text-left">
-          <thead class="bg-slate-100 text-slate-700 uppercase cursor-pointer select-none">
+        <table class="w-full text-xs sm:text-sm text-left tabular-nums">
+          <thead class="bg-slate-100 uppercase cursor-pointer select-none">
             <tr>
               <th onclick="sortDistricts('district')" class="px-3 py-2">District</th>
-              <th onclick="sortDistricts('risk_score')" class="px-3 py-2 text-right">Risk ↕</th>
-              <th onclick="sortDistricts('total_gp')" class="px-3 py-2 text-right">Total GP ↕</th>
-              <th onclick="sortDistricts('active')" class="px-3 py-2 text-right">Active ↕</th>
-              <th onclick="sortDistricts('active_growth')" class="px-3 py-2 text-right">Active Growth ↕</th>
-              <th onclick="sortDistricts('dropped_active')" class="px-3 py-2 text-right">Dropped Active ↕</th>
-              <th onclick="sortDistricts('vacant')" class="px-3 py-2 text-right">Vacant ↕</th>
-              <th onclick="sortDistricts('dm_added')" class="px-3 py-2 text-right">Added by DM ↕</th>
-              <th onclick="sortDistricts('adsk_inactive')" class="px-3 py-2 text-right">ADSK Inact ↕</th>
-              <th onclick="sortDistricts('amt_cur')" class="px-3 py-2 text-right">Cur AMT (₹) ↕</th>
+              <th onclick="sortDistricts('risk_score')" class="px-3 py-2 text-right">Risk</th>
+              <th onclick="sortDistricts('total_gp')" class="px-3 py-2 text-right">GPs</th>
+              <th onclick="sortDistricts('active')" class="px-3 py-2 text-right">Active</th>
+              <th onclick="sortDistricts('active_growth')" class="px-3 py-2 text-right">Growth</th>
+              <th onclick="sortDistricts('dropped_active')" class="px-3 py-2 text-right">Dropped</th>
+              <th onclick="sortDistricts('vacant')" class="px-3 py-2 text-right">Vacant</th>
+              <th onclick="sortDistricts('dm_added')" class="px-3 py-2 text-right">DM Added</th>
+              <th onclick="sortDistricts('adsk_inactive')" class="px-3 py-2 text-right">ADSK Inact</th>
+              <th onclick="sortDistricts('amt_cur')" class="px-3 py-2 text-right">AMT (₹)</th>
             </tr>
           </thead>
           <tbody id="distTableBody" class="divide-y divide-slate-100"></tbody>
@@ -98,37 +110,30 @@
       </div>
     </section>
 
-    <!-- Tab 3: Explorer & Vacant Mapping -->
+    <!-- Explorer -->
     <section id="view-explorer" class="hidden bg-white rounded-xl border overflow-hidden">
-      <div class="p-4 border-b grid grid-cols-1 md:grid-cols-6 gap-2.5">
-        <select id="expDistrict" onchange="onExplorerDistrictChange()" class="border rounded-lg px-3 py-2 text-sm">
-          <option value="">-- Select District --</option>
-        </select>
-        <select id="expStatus" onchange="renderGpTable()" class="border rounded-lg px-3 py-2 text-sm">
+      <div class="p-3.5 border-b grid grid-cols-1 md:grid-cols-6 gap-2">
+        <select id="expDistrict" onchange="onExplorerDistrictChange()" class="border rounded-lg px-3 py-2 text-xs sm:text-sm"><option value="">-- Select District --</option></select>
+        <select id="expStatus" onchange="renderGpTable()" class="border rounded-lg px-3 py-2 text-xs sm:text-sm">
           <option value="ALL">All Status</option>
           <option value="ACTIVE">Active</option>
           <option value="ACTIVE_GROWTH">Active Growth</option>
           <option value="DROPPED_ACTIVE">Dropped Active</option>
-          <option value="VACANT">Vacant GP (Fill-up)</option>
+          <option value="VACANT">Vacant GP</option>
           <option value="DM_ADDED">Added by DM</option>
-          <option value="PV_BLOCKED">Blocked due to PV</option>
-          <option value="EKYC_BLOCKED">Blocked due to E-KYC</option>
-          <option value="ADSK_INACTIVE">ADSK Inactive</option>
+          <option value="PV_BLOCKED">PV Blocked</option>
+          <option value="EKYC_BLOCKED">E-KYC Blocked</option>
         </select>
-        <input id="expSearch" oninput="renderGpTable()" type="text" placeholder="GP / LGD / CSC ID..." class="border rounded-lg px-3 py-2 text-sm" />
-        <button onclick="downloadActionList('VACANT')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs px-3 py-2 rounded-lg font-medium">📥 Vacant</button>
-        <button onclick="downloadActionList('DROPPED_ACTIVE')" class="bg-orange-600 hover:bg-orange-700 text-white text-xs px-3 py-2 rounded-lg font-medium">📥 Dropped Active</button>
-        <button onclick="downloadActionList('DM_ADDED')" class="bg-sky-700 hover:bg-sky-800 text-white text-xs px-3 py-2 rounded-lg font-medium">📥 DM Added</button>
+        <input id="expSearch" oninput="debouncedGpRender()" type="text" placeholder="GP / LGD / CSC ID..." class="border rounded-lg px-3 py-2 text-xs sm:text-sm" />
+        <button onclick="downloadActionList('VACANT')" class="bg-rose-600 text-white text-xs px-3 py-2 rounded-lg font-medium">Vacant Excel</button>
+        <button onclick="downloadActionList('DROPPED_ACTIVE')" class="bg-orange-600 text-white text-xs px-3 py-2 rounded-lg font-medium">Dropped Excel</button>
+        <button onclick="downloadActionList('DM_ADDED')" class="bg-sky-700 text-white text-xs px-3 py-2 rounded-lg font-medium">DM Added Excel</button>
       </div>
-      <div class="px-4 py-2 text-xs text-slate-500 bg-slate-50 border-b">Showing <span id="gpCount">0</span> rows (table capped at 500; downloads include all)</div>
+      <div class="px-4 py-1.5 text-xs text-slate-500 bg-slate-50 border-b">Showing <span id="gpCount">0</span> rows (capped at 500)</div>
       <div class="overflow-x-auto max-h-[520px]">
-        <table class="w-full text-xs text-left">
+        <table class="w-full text-xs text-left tabular-nums">
           <thead class="bg-slate-100 sticky top-0 uppercase">
-            <tr>
-              <th class="px-3 py-2">District</th><th class="px-3 py-2">Block</th><th class="px-3 py-2">GP</th>
-              <th class="px-3 py-2">LGD Code</th><th class="px-3 py-2">CSC ID</th><th class="px-3 py-2">Status / Tag</th>
-              <th class="px-3 py-2 text-right">TXN</th><th class="px-3 py-2 text-right">AMT (₹)</th><th class="px-3 py-2">Action</th>
-            </tr>
+            <tr><th class="px-3 py-2">District</th><th class="px-3 py-2">Block</th><th class="px-3 py-2">GP</th><th class="px-3 py-2">LGD</th><th class="px-3 py-2">CSC ID</th><th class="px-3 py-2">Status / Tag</th><th class="px-3 py-2 text-right">AMT (₹)</th><th class="px-3 py-2">Action</th></tr>
           </thead>
           <tbody id="gpTableBody" class="divide-y divide-slate-100"></tbody>
         </table>
@@ -139,44 +144,32 @@
   <!-- Vacant GP Mapping Modal -->
   <div id="mapModal" class="fixed inset-0 bg-slate-900/60 hidden z-50 items-center justify-center p-4">
     <div class="bg-white rounded-2xl border shadow-xl w-full max-w-lg overflow-hidden">
-      <div class="px-5 py-3.5 bg-blue-900 text-white flex items-center justify-between">
-        <h3 class="font-bold text-sm sm:text-base">➕ Map New VLE to Vacant GP</h3>
-        <button onclick="closeMapModal()" class="text-white/80 hover:text-white">✕</button>
+      <div class="px-5 py-3 bg-slate-900 text-white flex justify-between items-center">
+        <h3 class="font-bold text-sm">Map New VLE to Vacant GP</h3>
+        <button onclick="closeMapModal()">✕</button>
       </div>
-      <form onsubmit="submitVacantMappingForm(event)" class="p-5 space-y-3 text-sm">
-        <div class="grid grid-cols-2 gap-2.5">
-          <div><label class="text-xs text-slate-500">District</label><input id="mapDistrict" readonly class="w-full border rounded-lg px-3 py-2 bg-slate-100 font-medium" /></div>
-          <div><label class="text-xs text-slate-500">Block</label><input id="mapBlock" readonly class="w-full border rounded-lg px-3 py-2 bg-slate-100" /></div>
+      <form onsubmit="submitVacantMappingForm(event)" class="p-4 space-y-2.5 text-xs sm:text-sm">
+        <div class="grid grid-cols-2 gap-2">
+          <input id="mapDistrict" readonly class="border rounded-lg px-3 py-2 bg-slate-100 font-medium" />
+          <input id="mapBlock" readonly class="border rounded-lg px-3 py-2 bg-slate-100" />
         </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div><label class="text-xs text-slate-500">Gram Panchayat (GP)</label><input id="mapGp" readonly class="w-full border rounded-lg px-3 py-2 bg-slate-100 font-medium" /></div>
-          <div><label class="text-xs text-slate-500">GP LGD Code</label><input id="mapLgd" readonly class="w-full border rounded-lg px-3 py-2 bg-slate-100 font-mono" /></div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="mapGp" readonly class="border rounded-lg px-3 py-2 bg-slate-100 font-medium" />
+          <input id="mapLgd" readonly class="border rounded-lg px-3 py-2 bg-slate-100 font-mono" />
         </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="text-xs text-slate-500">12-Digit CSC ID *</label>
-            <input id="mapCscId" maxlength="12" placeholder="542198763412" class="w-full border rounded-lg px-3 py-2 font-mono" />
-            <p id="errCsc" class="hidden text-[11px] text-rose-600 mt-0.5"></p>
-          </div>
-          <div>
-            <label class="text-xs text-slate-500">Mobile (10 digits) *</label>
-            <input id="mapMobile" maxlength="10" placeholder="98XXXXXXXX" class="w-full border rounded-lg px-3 py-2" />
-            <p id="errMob" class="hidden text-[11px] text-rose-600 mt-0.5"></p>
-          </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><input id="mapCscId" maxlength="12" placeholder="12-Digit CSC ID *" class="w-full border rounded-lg px-3 py-2 font-mono" /><p id="errCsc" class="hidden text-[11px] text-rose-600"></p></div>
+          <div><input id="mapMobile" maxlength="10" placeholder="10-Digit Mobile *" class="w-full border rounded-lg px-3 py-2" /><p id="errMob" class="hidden text-[11px] text-rose-600"></p></div>
         </div>
-        <div>
-          <label class="text-xs text-slate-500">VLE Full Name *</label>
-          <input id="mapVleName" oninput="this.value=this.value.toUpperCase()" placeholder="VLE FULL NAME" class="w-full border rounded-lg px-3 py-2" />
-          <p id="errName" class="hidden text-[11px] text-rose-600 mt-0.5"></p>
+        <div><input id="mapVleName" oninput="this.value=this.value.toUpperCase()" placeholder="VLE FULL NAME *" class="w-full border rounded-lg px-3 py-2" /><p id="errName" class="hidden text-[11px] text-rose-600"></p></div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="mapDmEmail" type="email" placeholder="dm.dist@csc.gov.in" class="border rounded-lg px-3 py-2" />
+          <input id="mapRemarks" oninput="this.value=this.value.toUpperCase()" placeholder="NOC / REMARKS" class="border rounded-lg px-3 py-2" />
         </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div><label class="text-xs text-slate-500">DM Email</label><input id="mapDmEmail" type="email" placeholder="dm.dist@csc.gov.in" class="w-full border rounded-lg px-3 py-2" /></div>
-          <div><label class="text-xs text-slate-500">Remarks / NOC Ref</label><input id="mapRemarks" oninput="this.value=this.value.toUpperCase()" placeholder="GRAM PANCHAYAT NOC" class="w-full border rounded-lg px-3 py-2" /></div>
-        </div>
-        <p id="mapErr" class="hidden text-xs text-rose-600 font-medium bg-rose-50 border border-rose-200 p-2 rounded-lg"></p>
-        <div class="pt-2 flex justify-end gap-2">
-          <button type="button" onclick="closeMapModal()" class="px-4 py-2 rounded-lg border text-slate-700">Cancel</button>
-          <button type="submit" id="mapSubmitBtn" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium">Submit & Mark Added by DM</button>
+        <p id="mapErr" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 p-2 rounded-lg"></p>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeMapModal()" class="px-3.5 py-2 rounded-lg border">Cancel</button>
+          <button type="submit" id="mapSubmitBtn" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-medium">Submit & Mark Added by DM</button>
         </div>
       </form>
     </div>
@@ -185,19 +178,17 @@
   <!-- Drill-Down Modal -->
   <div id="drillModal" class="fixed inset-0 bg-slate-900/60 hidden z-50 items-center justify-center p-4">
     <div class="bg-white rounded-2xl border shadow-xl w-full max-w-6xl max-h-[88vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-3 bg-slate-50">
-        <div><h3 id="drillTitle" class="text-base font-bold text-slate-900">Drill-Down</h3><p id="drillMeta" class="text-xs text-slate-500">0 records</p></div>
+      <div class="px-5 py-3 border-b flex justify-between items-center bg-slate-50">
+        <div><h3 id="drillTitle" class="text-sm font-bold">Drill-Down</h3><p id="drillMeta" class="text-xs text-slate-500">0 records</p></div>
         <div class="flex gap-2">
-          <button onclick="exportDrillExcel()" class="bg-emerald-600 text-white text-xs px-3 py-1.5 rounded-lg font-medium">📥 Excel</button>
-          <button onclick="exportDrillPdf()" class="bg-rose-600 text-white text-xs px-3 py-1.5 rounded-lg font-medium">📄 PDF</button>
-          <button onclick="closeDrillModal()" class="bg-slate-200 text-slate-800 text-xs px-3 py-1.5 rounded-lg font-medium">✕ Close</button>
+          <button onclick="exportExcel(drillRows,`CSC_CG_${drillLabel}.xlsx`,drillLabel)" class="bg-emerald-600 text-white text-xs px-3 py-1.5 rounded-lg">Excel</button>
+          <button onclick="exportPdf(drillRows,`CSC CG — ${drillLabel}`,`CSC_CG_${drillLabel}.pdf`)" class="bg-rose-600 text-white text-xs px-3 py-1.5 rounded-lg">PDF</button>
+          <button onclick="closeDrillModal()" class="bg-slate-200 text-xs px-3 py-1.5 rounded-lg">Close</button>
         </div>
       </div>
       <div class="overflow-auto flex-1">
-        <table class="w-full text-xs text-left">
-          <thead class="bg-slate-100 sticky top-0 uppercase">
-            <tr><th class="px-3 py-2">District</th><th class="px-3 py-2">Block</th><th class="px-3 py-2">GP</th><th class="px-3 py-2">LGD</th><th class="px-3 py-2">CSC ID</th><th class="px-3 py-2">Status / DM Tag</th><th class="px-3 py-2 text-right">AMT (₹)</th></tr>
-          </thead>
+        <table class="w-full text-xs text-left tabular-nums">
+          <thead class="bg-slate-100 sticky top-0 uppercase"><tr><th class="px-3 py-2">District</th><th class="px-3 py-2">Block</th><th class="px-3 py-2">GP</th><th class="px-3 py-2">LGD</th><th class="px-3 py-2">CSC ID</th><th class="px-3 py-2">Status / Tag</th><th class="px-3 py-2 text-right">AMT (₹)</th></tr></thead>
           <tbody id="drillTableBody" class="divide-y divide-slate-100"></tbody>
         </table>
       </div>
@@ -206,59 +197,52 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbw0tWPHFJx0N92q_pAuQNa-Wg7XPKDoBYsXqo9GG4EJPCWAtTCc3m_hcSirl4k7cKNizw/exec";
-    let summaryData = null, gpRows = [], filteredGpRows = [], allDetailsCache = null, drillRows = [], drillLabel = "Data", charts = {};
-    let distSort = { key: "risk_score", dir: -1 };
+    const LS_KEY = "CSC_1GP_SUMMARY_V1";
+    let summaryData = null, gpRows = [], allDetailsCache = null, drillRows = [], drillLabel = "Data", charts = {};
+    let distSort = { key: "risk_score", dir: -1 }, tDist = null, tGp = null;
 
     function showStatus(msg, err = false) {
       const el = document.getElementById("statusMsg");
       el.textContent = msg;
-      el.className = err ? "p-3 rounded-lg text-sm font-medium bg-rose-50 text-rose-700 border border-rose-200"
-                         : "p-3 rounded-lg text-sm font-medium bg-blue-50 text-blue-700 border border-blue-200";
+      el.className = err ? "px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-rose-50 text-rose-700 border border-rose-200"
+                         : "px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-blue-50 text-blue-700 border border-blue-200";
       el.classList.remove("hidden");
     }
     function hideStatus() { document.getElementById("statusMsg").classList.add("hidden"); }
     function getActiveDistrict() { return document.getElementById("globalDistrict").value || "ALL"; }
 
     function switchTab(tab) {
-      ["overview", "districts", "explorer"].forEach(t => {
+      ["overview","districts","explorer"].forEach(t => {
         document.getElementById("view-" + t).classList.toggle("hidden", t !== tab);
-        document.getElementById("tab-" + t).className = t === tab
-          ? "tab-btn bg-blue-900 text-white px-3.5 py-2 rounded-lg text-sm font-medium"
-          : "tab-btn bg-white text-slate-700 border px-3.5 py-2 rounded-lg text-sm font-medium";
+        document.getElementById("tab-" + t).className = t === tab ? "tab-btn bg-slate-900 text-white px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium"
+                                                           : "tab-btn bg-white text-slate-700 border px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium";
       });
     }
 
     function onGlobalDistrictChange() {
-      const dist = document.getElementById("globalDistrict").value;
-      document.getElementById("expDistrict").value = dist;
-      document.getElementById("distSearch").value = dist;
+      const d = document.getElementById("globalDistrict").value;
+      localStorage.setItem("CSC_LAST_DIST", d);
+      document.getElementById("expDistrict").value = d;
+      document.getElementById("distSearch").value = d;
+      renderDistrictCard();
       renderDistrictTable();
-      if (dist) loadGpDetails();
+      if (d) loadGpDetails();
     }
     function onExplorerDistrictChange() {
-      document.getElementById("globalDistrict").value = document.getElementById("expDistrict").value;
+      const d = document.getElementById("expDistrict").value;
+      document.getElementById("globalDistrict").value = d;
+      localStorage.setItem("CSC_LAST_DIST", d);
+      renderDistrictCard();
       loadGpDetails();
     }
 
-    async function loadSummary(forceRefresh = false, logSnapshot = false, clearCache = false) {
-      if (clearCache) allDetailsCache = null;
-      showStatus(logSnapshot ? "LGD Snapshot save aur diff calculate ho raha hai..." : "Live data sync ho raha hai...");
-      try {
-        const res = await fetch(`${API_URL}?action=summary&refresh=${forceRefresh}&log=${logSnapshot}`);
-        const data = await res.json();
-        if (data.status !== "ok") throw new Error(data.message || "Summary API error");
-        summaryData = data;
-        document.getElementById("lastUpdated").textContent = data.updated_at;
-        renderKpis(data.totals);
-        renderCharts(data);
-        renderDistrictTable();
-        populateDistricts(data.districts || []);
-        hideStatus();
-      } catch (e) { showStatus("Error: " + e.message, true); }
-    }
-
-    function renderKpis(t) {
-      const f = n => Number(n || 0).toLocaleString("en-IN");
+    function applySummary(data) {
+      summaryData = data;
+      document.getElementById("lastUpdated").textContent = data.updated_at || "-";
+      if (Array.isArray(data.headers_detected)) {
+        document.getElementById("diagHeaders").textContent = "Cols: " + data.headers_detected.slice(0, 6).join(", ");
+      }
+      const t = data.totals || {}, f = n => Number(n || 0).toLocaleString("en-IN");
       document.getElementById("kpiTotal").textContent = f(t.total_gp);
       document.getElementById("kpiActive").textContent = f(t.active);
       document.getElementById("kpiGrowth").textContent = f(t.active_growth);
@@ -267,28 +251,85 @@
       document.getElementById("kpiDmAdded").textContent = f(t.dm_added);
       document.getElementById("kpiAdskInact").textContent = f(t.adsk_inactive);
       document.getElementById("kpiAmt").textContent = "₹" + ((t.amt_cur || 0) / 1e7).toFixed(2) + " Cr";
+
+      populateDistricts(data.districts || []);
+      renderDistrictCard();
+      renderMovers(data.districts || []);
+      renderDistrictTable();
+      if (window.Chart) renderCharts(data);
+    }
+
+    async function loadSummary(forceRefresh = false, logSnapshot = false) {
+      if (!forceRefresh && !logSnapshot) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+          if (cached && cached.totals) applySummary(cached);
+        } catch (_) {}
+      }
+      showStatus(logSnapshot ? "Snapshot save & LGD diff chal raha hai..." : "Live sync chal raha hai...");
+      try {
+        const res = await fetch(`${API_URL}?action=summary&refresh=${forceRefresh}&log=${logSnapshot}`);
+        const data = await res.json();
+        if (data.status !== "ok") throw new Error(data.message || "API error");
+        allDetailsCache = null;
+        try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch (_) {}
+        applySummary(data);
+        hideStatus();
+      } catch (e) { showStatus("Sync error: " + e.message, true); }
     }
 
     function setChart(id, cfg) {
+      const el = document.getElementById(id);
+      if (!el || !window.Chart) return;
       if (charts[id]) charts[id].destroy();
-      charts[id] = new Chart(document.getElementById(id), cfg);
+      cfg.options = Object.assign({ animation: false, responsive: true }, cfg.options || {});
+      charts[id] = new Chart(el, cfg);
     }
 
     function renderCharts(data) {
       const top10 = (data.districts || []).slice(0, 10);
-      setChart("cRisk", { type: "bar", data: { labels: top10.map(d => d.district), datasets: [{ label: "Risk", data: top10.map(d => d.risk_score), backgroundColor: "#e11d48" }] }, options: { responsive: true, plugins: { legend: { display: false } } } });
+      setChart("cRisk", { type: "bar", data: { labels: top10.map(d => d.district), datasets: [{ label: "Risk", data: top10.map(d => d.risk_score), backgroundColor: "#e11d48" }] }, options: { plugins: { legend: { display: false } } } });
       const hist = data.history || [];
-      setChart("cHistory", { type: "line", data: { labels: hist.map(h => h.ts.split(",")[0]), datasets: [{ label: "Active VLEs", data: hist.map(h => h.active), borderColor: "#059669", tension: 0.25 }] } });
+      setChart("cHistory", { type: "line", data: { labels: hist.map(h => h.ts.split(",")[0]), datasets: [{ label: "Active VLEs", data: hist.map(h => h.active), borderColor: "#059669", tension: 0.2 }] } });
     }
 
     function populateDistricts(districts) {
+      const saved = localStorage.getItem("CSC_LAST_DIST") || "";
       const opts = [...districts].sort((a,b) => a.district.localeCompare(b.district)).map(d => `<option value="${d.district}">${d.district}</option>`).join("");
-      ["expDistrict", "globalDistrict"].forEach(id => {
-        const sel = document.getElementById(id), cur = sel.value;
-        sel.innerHTML = `<option value="">-- Select District --</option>` + opts;
-        if (cur) sel.value = cur;
-      });
+      const g = document.getElementById("globalDistrict");
+      const e = document.getElementById("expDistrict");
+      g.innerHTML = `<option value="">All Districts (State)</option>` + opts;
+      e.innerHTML = `<option value="">-- Select District --</option>` + opts;
+      if (saved && [...g.options].some(o => o.value === saved)) { g.value = saved; e.value = saved; }
     }
+
+    function renderDistrictCard() {
+      const dist = getActiveDistrict();
+      const el = document.getElementById("districtCard");
+      if (dist === "ALL" || !summaryData) {
+        el.innerHTML = "State-wide view active. Select a district in top bar for quick actions.";
+        return;
+      }
+      const d = (summaryData.districts || []).find(x => x.district === dist);
+      if (!d) return;
+      el.innerHTML = `<div class="font-bold text-slate-900 text-sm">${d.district} (Risk ${d.risk_score})</div>
+        <div>Active: <b>${d.active}</b> • Growth: <b class="text-teal-700">+${d.active_growth}</b> • Dropped: <b class="text-orange-700">${d.dropped_active}</b></div>
+        <div>Vacant: <b class="text-rose-700">${d.vacant}</b> • Added by DM: <b class="text-sky-700">${d.dm_added}</b></div>
+        <div class="pt-2 flex gap-2">
+          <button onclick="downloadDistrictActionPack()" class="bg-emerald-600 text-white px-2.5 py-1 rounded">Excel Pack</button>
+          <button onclick="copyWhatsAppBrief()" class="bg-slate-800 text-white px-2.5 py-1 rounded">Copy WA</button>
+        </div>`;
+    }
+
+    function renderMovers(districts) {
+      const top = [...districts].sort((a,b) => (b.dropped_active||0) - (a.dropped_active||0)).slice(0, 6);
+      document.getElementById("moversDown").innerHTML = top.map(d =>
+        `<li class="py-1.5 flex justify-between"><span>${d.district}</span><button onclick="openDrilldown('${d.district}','DROPPED_ACTIVE','Dropped Active')" class="text-orange-700 font-semibold underline">${d.dropped_active} Dropped</button></li>`
+      ).join("");
+    }
+
+    function debouncedDistrictRender() { clearTimeout(tDist); tDist = setTimeout(renderDistrictTable, 200); }
+    function debouncedGpRender() { clearTimeout(tGp); tGp = setTimeout(renderGpTable, 200); }
 
     function sortDistricts(key) {
       if (distSort.key === key) distSort.dir *= -1;
@@ -308,16 +349,15 @@
         return (typeof av === "string" ? av.localeCompare(bv) : ((av || 0) - (bv || 0))) * distSort.dir;
       });
       document.getElementById("distTableBody").innerHTML = rows.map(d => `<tr class="hover:bg-slate-50">
-        <td class="px-3 py-2 font-medium">${d.district}</td>
-        <td class="px-3 py-2 text-right font-bold text-rose-600">${d.risk_score}</td>
-        <td class="px-3 py-2 text-right">${numBtn(d.district,'ALL','Total GPs',d.total_gp)}</td>
-        <td class="px-3 py-2 text-right">${numBtn(d.district,'ACTIVE','Active',d.active,'text-emerald-600 font-medium')}</td>
-        <td class="px-3 py-2 text-right">${numBtn(d.district,'ACTIVE_GROWTH','Active Growth',d.active_growth,'text-teal-600 font-medium')}</td>
-        <td class="px-3 py-2 text-right">${numBtn(d.district,'DROPPED_ACTIVE','Dropped Active',d.dropped_active,'text-orange-600 font-medium')}</td>
-        <td class="px-3 py-2 text-right">${numBtn(d.district,'VACANT','Vacant',d.vacant,'text-rose-600')}</td>
-        <td class="px-3 py-2 text-right">${numBtn(d.district,'DM_ADDED','Added by DM',d.dm_added,'text-sky-700 font-medium')}</td>
-        <td class="px-3 py-2 text-right">${numBtn(d.district,'ADSK_INACTIVE','ADSK Inactive',d.adsk_inactive,'text-purple-700')}</td>
-        <td class="px-3 py-2 text-right">${numBtn(d.district,'TXN_ACTIVE','AMT',Math.round(d.amt_cur||0),'text-indigo-700')}</td>
+        <td class="px-3 py-1.5 font-medium">${d.district}</td><td class="px-3 py-1.5 text-right font-bold text-rose-600">${d.risk_score}</td>
+        <td class="px-3 py-1.5 text-right">${numBtn(d.district,'ALL','Total GPs',d.total_gp)}</td>
+        <td class="px-3 py-1.5 text-right">${numBtn(d.district,'ACTIVE','Active',d.active,'text-emerald-700 font-medium')}</td>
+        <td class="px-3 py-1.5 text-right">${numBtn(d.district,'ACTIVE_GROWTH','Growth',d.active_growth,'text-teal-700')}</td>
+        <td class="px-3 py-1.5 text-right">${numBtn(d.district,'DROPPED_ACTIVE','Dropped',d.dropped_active,'text-orange-700')}</td>
+        <td class="px-3 py-1.5 text-right">${numBtn(d.district,'VACANT','Vacant',d.vacant,'text-rose-700')}</td>
+        <td class="px-3 py-1.5 text-right">${numBtn(d.district,'DM_ADDED','DM Added',d.dm_added,'text-sky-700')}</td>
+        <td class="px-3 py-1.5 text-right">${numBtn(d.district,'ADSK_INACTIVE','ADSK',d.adsk_inactive,'text-purple-700')}</td>
+        <td class="px-3 py-1.5 text-right">${numBtn(d.district,'TXN_ACTIVE','AMT',Math.round(d.amt_cur||0),'text-indigo-700')}</td>
       </tr>`).join("");
     }
 
@@ -334,16 +374,11 @@
       return r.s === st;
     }
 
-    function formatExportRow(r) {
-      const statusText = r.dm_added ? r.dm_tag : (r.s === "DROPPED_ACTIVE" ? "Dropped Active" : r.diff === "ACTIVE_GROWTH" ? "Active Growth" : r.s);
-      return { District: r.d, Block: r.b, GP: r.g, LGD_Code: r.lgd || "-", CSC_ID: r.c || "-", Status: statusText, Added_By_DM: r.dm_added ? "YES" : "NO", TXN: Number(r.t || 0), AMT_INR: Number(r.m || 0) };
-    }
-
     async function fetchDetailsRows(dist = "ALL") {
       if (dist === "ALL" && Array.isArray(allDetailsCache)) return allDetailsCache;
       const res = await fetch(`${API_URL}?action=details&district=${encodeURIComponent(dist)}`);
       const data = await res.json();
-      if (data.status !== "ok") throw new Error(data.message || "Details API error");
+      if (data.status !== "ok") throw new Error(data.message || "Details error");
       if (dist === "ALL") allDetailsCache = data.rows || [];
       return data.rows || [];
     }
@@ -351,44 +386,30 @@
     async function loadGpDetails() {
       const dist = document.getElementById("expDistrict").value;
       if (!dist) { gpRows = []; renderGpTable(); return; }
-      showStatus(`${dist} GP data load ho raha hai...`);
-      try {
-        gpRows = await fetchDetailsRows(dist);
-        renderGpTable();
-        hideStatus();
-      } catch (e) { showStatus("Error: " + e.message, true); }
+      showStatus(`${dist} GP rows load ho rahe hain...`);
+      try { gpRows = await fetchDetailsRows(dist); renderGpTable(); hideStatus(); }
+      catch (e) { showStatus(e.message, true); }
     }
 
     function renderGpTable() {
       const st = document.getElementById("expStatus").value;
       const q = document.getElementById("expSearch").value.toUpperCase().trim();
-      filteredGpRows = gpRows.filter(r => matchesStatusFilter(r, st) && (!q || String(r.g).includes(q) || String(r.lgd).includes(q) || String(r.c).includes(q)));
-      document.getElementById("gpCount").textContent = filteredGpRows.length.toLocaleString("en-IN");
-      document.getElementById("gpTableBody").innerHTML = filteredGpRows.slice(0, 500).map((r, i) => {
-        const badge = r.dm_added
-          ? `<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-semibold text-[10px]">${r.dm_tag}</span>`
-          : r.s === "DROPPED_ACTIVE"
-          ? `<span class="px-2 py-0.5 rounded bg-orange-100 text-orange-800 font-semibold text-[10px]">Dropped Active</span>`
-          : r.diff === "ACTIVE_GROWTH"
-          ? `<span class="px-2 py-0.5 rounded bg-teal-100 text-teal-800 font-semibold text-[10px]">Active Growth</span>`
+      const filtered = gpRows.filter(r => matchesStatusFilter(r, st) && (!q || String(r.g).includes(q) || String(r.lgd).includes(q) || String(r.c).includes(q)));
+      document.getElementById("gpCount").textContent = filtered.length.toLocaleString("en-IN");
+      document.getElementById("gpTableBody").innerHTML = filtered.slice(0, 500).map(r => {
+        const badge = r.dm_added ? `<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-semibold text-[10px]">${r.dm_tag}</span>`
+          : r.s === "DROPPED_ACTIVE" ? `<span class="px-2 py-0.5 rounded bg-orange-100 text-orange-800 font-semibold text-[10px]">Dropped Active</span>`
+          : r.diff === "ACTIVE_GROWTH" ? `<span class="px-2 py-0.5 rounded bg-teal-100 text-teal-800 font-semibold text-[10px]">Active Growth</span>`
           : `<span class="font-semibold">${r.s}</span>`;
         const actionBtn = (r.s === "VACANT" && !r.dm_added)
-          ? `<button onclick='openMapModal(${JSON.stringify({d:r.d,b:r.b,g:r.g,lgd:r.lgd}).replace(/'/g,"&#39;")})' class="bg-blue-700 hover:bg-blue-800 text-white px-2.5 py-1 rounded text-[11px] font-medium">+ Map VLE</button>`
-          : (r.dm_added ? `<span class="text-[10px] text-sky-700 font-medium">${r.dm_req || "DM"}</span>` : "-");
-        return `<tr class="hover:bg-slate-50">
-          <td class="px-3 py-1.5">${r.d}</td><td class="px-3 py-1.5">${r.b}</td><td class="px-3 py-1.5 font-medium">${r.g}</td>
-          <td class="px-3 py-1.5 font-mono text-slate-600">${r.lgd || "-"}</td><td class="px-3 py-1.5 font-mono">${r.c || "-"}</td>
-          <td class="px-3 py-1.5">${badge}</td><td class="px-3 py-1.5 text-right">${r.t}</td><td class="px-3 py-1.5 text-right">${Number(r.m||0).toLocaleString("en-IN")}</td>
-          <td class="px-3 py-1.5">${actionBtn}</td>
-        </tr>`;
+          ? `<button onclick='openMapModal(${JSON.stringify({d:r.d,b:r.b,g:r.g,lgd:r.lgd}).replace(/'/g,"&#39;")})' class="bg-blue-700 text-white px-2 py-1 rounded text-[11px]">+ Map VLE</button>`
+          : (r.dm_added ? `<span class="text-[10px] text-sky-700">${r.dm_req || "DM"}</span>` : "-");
+        return `<tr class="hover:bg-slate-50"><td class="px-3 py-1.5">${r.d}</td><td class="px-3 py-1.5">${r.b}</td><td class="px-3 py-1.5 font-medium">${r.g}</td><td class="px-3 py-1.5 font-mono">${r.lgd||"-"}</td><td class="px-3 py-1.5 font-mono">${r.c||"-"}</td><td class="px-3 py-1.5">${badge}</td><td class="px-3 py-1.5 text-right">${Number(r.m||0).toLocaleString("en-IN")}</td><td class="px-3 py-1.5">${actionBtn}</td></tr>`;
       }).join("");
     }
 
     function openMapModal(row) {
-      document.getElementById("mapDistrict").value = row.d || "";
-      document.getElementById("mapBlock").value = row.b || "";
-      document.getElementById("mapGp").value = row.g || "";
-      document.getElementById("mapLgd").value = row.lgd || "";
+      ["mapDistrict","mapBlock","mapGp","mapLgd"].forEach((id,i) => document.getElementById(id).value = [row.d,row.b,row.g,row.lgd][i] || "");
       ["mapCscId","mapMobile","mapVleName","mapRemarks"].forEach(id => document.getElementById(id).value = "");
       ["errCsc","errMob","errName","mapErr"].forEach(id => document.getElementById(id).classList.add("hidden"));
       const m = document.getElementById("mapModal"); m.classList.remove("hidden"); m.classList.add("flex");
@@ -397,90 +418,69 @@
 
     async function submitVacantMappingForm(e) {
       e.preventDefault();
-      const csc = document.getElementById("mapCscId").value.replace(/\D/g, "");
-      const mob = document.getElementById("mapMobile").value.replace(/\D/g, "");
+      const csc = document.getElementById("mapCscId").value.replace(/\D/g,"");
+      const mob = document.getElementById("mapMobile").value.replace(/\D/g,"");
       const name = document.getElementById("mapVleName").value.trim().toUpperCase();
       let ok = true;
-      const showFieldErr = (id, msg) => { const el = document.getElementById(id); el.textContent = msg; el.classList.remove("hidden"); ok = false; };
+      const setErr = (id, msg) => { const el=document.getElementById(id); el.textContent=msg; el.classList.remove("hidden"); ok=false; };
       ["errCsc","errMob","errName","mapErr"].forEach(id => document.getElementById(id).classList.add("hidden"));
-      if (csc.length !== 12) showFieldErr("errCsc", "Exact 12-digit CSC ID dalein.");
-      if (mob.length !== 10) showFieldErr("errMob", "Exact 10-digit Mobile number dalein.");
-      if (!name) showFieldErr("errName", "VLE Name zaroori hai.");
+      if (csc.length !== 12) setErr("errCsc", "12-digit CSC ID dalein.");
+      if (mob.length !== 10) setErr("errMob", "10-digit Mobile dalein.");
+      if (!name) setErr("errName", "VLE Name zaroori hai.");
       if (!ok) return;
-
-      const btn = document.getElementById("mapSubmitBtn"); btn.disabled = true; btn.textContent = "Saving...";
+      const btn = document.getElementById("mapSubmitBtn"); btn.disabled = true;
       try {
-        const res = await fetch(API_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            action: "map_vacant_vle",
-            district: document.getElementById("mapDistrict").value,
-            block: document.getElementById("mapBlock").value,
-            gp: document.getElementById("mapGp").value,
-            lgd_code: document.getElementById("mapLgd").value,
-            csc_id: csc, mobile: mob, vle_name: name,
-            dm_email: document.getElementById("mapDmEmail").value.trim(),
-            remarks: document.getElementById("mapRemarks").value.trim()
-          })
-        });
+        const res = await fetch(API_URL, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify({
+          action:"map_vacant_vle", district:mapDistrict.value, block:mapBlock.value, gp:mapGp.value, lgd_code:mapLgd.value,
+          csc_id:csc, mobile:mob, vle_name:name, dm_email:mapDmEmail.value.trim(), remarks:mapRemarks.value.trim()
+        })});
         const out = await res.json();
-        if (out.status !== "ok") throw new Error(out.message || "Submit failed");
-        closeMapModal();
-        showStatus(out.message);
-        allDetailsCache = null;
-        await loadSummary(true, false, true);
+        if (out.status !== "ok") throw new Error(out.message);
+        closeMapModal(); showStatus(out.message);
+        localStorage.removeItem(LS_KEY);
+        await loadSummary(true, false);
         await loadGpDetails();
-      } catch (err) {
-        const el = document.getElementById("mapErr"); el.textContent = err.message; el.classList.remove("hidden");
-      } finally { btn.disabled = false; btn.textContent = "Submit & Mark Added by DM"; }
+      } catch (err) { const el=document.getElementById("mapErr"); el.textContent=err.message; el.classList.remove("hidden"); }
+      finally { btn.disabled = false; }
     }
 
     async function openDrilldown(dist, metric, label) {
       showStatus(`${dist} — ${label} load ho raha hai...`);
       try {
-        const rows = await fetchDetailsRows(dist || "ALL");
-        drillRows = rows.filter(r => matchesStatusFilter(r, metric));
-        drillLabel = `${dist}_${label}`.replace(/\s+/g, "_");
+        drillRows = (await fetchDetailsRows(dist || "ALL")).filter(r => matchesStatusFilter(r, metric));
+        drillLabel = `${dist}_${label}`.replace(/\s+/g,"_");
         document.getElementById("drillTitle").textContent = `${dist} — ${label}`;
         document.getElementById("drillMeta").textContent = `${drillRows.length.toLocaleString("en-IN")} records`;
-        document.getElementById("drillTableBody").innerHTML = drillRows.slice(0, 500).map(r => {
-          const f = formatExportRow(r);
-          return `<tr class="hover:bg-slate-50"><td class="px-3 py-1.5">${f.District}</td><td class="px-3 py-1.5">${f.Block}</td><td class="px-3 py-1.5 font-medium">${f.GP}</td><td class="px-3 py-1.5 font-mono">${f.LGD_Code}</td><td class="px-3 py-1.5 font-mono">${f.CSC_ID}</td><td class="px-3 py-1.5 font-semibold">${f.Status}</td><td class="px-3 py-1.5 text-right">${f.AMT_INR.toLocaleString("en-IN")}</td></tr>`;
-        }).join("");
+        document.getElementById("drillTableBody").innerHTML = drillRows.slice(0,500).map(r =>
+          `<tr><td class="px-3 py-1.5">${r.d}</td><td class="px-3 py-1.5">${r.b}</td><td class="px-3 py-1.5">${r.g}</td><td class="px-3 py-1.5 font-mono">${r.lgd||"-"}</td><td class="px-3 py-1.5 font-mono">${r.c||"-"}</td><td class="px-3 py-1.5 font-semibold">${r.dm_added?r.dm_tag:r.s}</td><td class="px-3 py-1.5 text-right">${Number(r.m||0).toLocaleString("en-IN")}</td></tr>`
+        ).join("");
         const m = document.getElementById("drillModal"); m.classList.remove("hidden"); m.classList.add("flex");
         hideStatus();
-      } catch (e) { showStatus("Error: " + e.message, true); }
+      } catch (e) { showStatus(e.message, true); }
     }
     function closeDrillModal() { const m = document.getElementById("drillModal"); m.classList.add("hidden"); m.classList.remove("flex"); }
 
-    function exportExcel(rows, file, sheet = "Data") {
+    function formatExportRow(r) {
+      return { District:r.d, Block:r.b, GP:r.g, LGD_Code:r.lgd||"-", CSC_ID:r.c||"-", Status:r.dm_added?r.dm_tag:r.s, Added_By_DM:r.dm_added?"YES":"NO", AMT_INR:Number(r.m||0) };
+    }
+    function exportExcel(rows, file, sheet="Data") {
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.map(formatExportRow)), sheet.slice(0, 31));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.map(formatExportRow)), sheet.slice(0,31));
       XLSX.writeFile(wb, file);
     }
     function exportPdf(rows, title, file) {
       const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+      const doc = new jsPDF({ orientation:"landscape", unit:"pt", format:"a4" });
       doc.setFontSize(13); doc.text(title, 32, 32);
-      doc.autoTable({ startY: 48, head: [["District","Block","GP","LGD","CSC ID","Status","DM Added","TXN","AMT"]], body: rows.slice(0,2000).map(r => { const f=formatExportRow(r); return [f.District,f.Block,f.GP,f.LGD_Code,f.CSC_ID,f.Status,f.Added_By_DM,f.TXN,f.AMT_INR]; }), styles: { fontSize: 7.5 }, headStyles: { fillColor: [30,58,138] } });
+      doc.autoTable({ startY:48, head:[["District","Block","GP","LGD","CSC ID","Status","DM","AMT"]], body:rows.slice(0,2000).map(r=>{const f=formatExportRow(r);return[f.District,f.Block,f.GP,f.LGD_Code,f.CSC_ID,f.Status,f.Added_By_DM,f.AMT_INR];}), styles:{fontSize:7.5}, headStyles:{fillColor:[15,23,42]} });
       doc.save(file);
     }
-    function exportDrillExcel() { exportExcel(drillRows, `CSC_CG_${drillLabel}.xlsx`, drillLabel); }
-    function exportDrillPdf() { exportPdf(drillRows, `CSC CG — ${drillLabel.replaceAll("_"," ")}`, `CSC_CG_${drillLabel}.pdf`); }
-
-    async function downloadActionList(type) {
-      const rows = await fetchDetailsRows(getActiveDistrict());
-      exportExcel(rows.filter(r => matchesStatusFilter(r, type)), `CSC_CG_${getActiveDistrict()}_${type}.xlsx`, type);
-    }
+    async function downloadActionList(type) { exportExcel((await fetchDetailsRows(getActiveDistrict())).filter(r=>matchesStatusFilter(r,type)), `CSC_CG_${getActiveDistrict()}_${type}.xlsx`, type); }
     async function downloadDistrictActionPack() {
       const dist = document.getElementById("globalDistrict").value;
-      if (!dist) return showStatus("Pehle dropdown se District select karein.", true);
-      const rows = await fetchDetailsRows(dist);
-      const wb = XLSX.utils.book_new();
-      [["All_GPs",rows],["Vacant",rows.filter(r=>matchesStatusFilter(r,"VACANT"))],["Active_Growth",rows.filter(r=>matchesStatusFilter(r,"ACTIVE_GROWTH"))],["Dropped_Active",rows.filter(r=>matchesStatusFilter(r,"DROPPED_ACTIVE"))],["Added_By_DM",rows.filter(r=>matchesStatusFilter(r,"DM_ADDED"))]].forEach(([n,l]) => {
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(l.length ? l.map(formatExportRow) : [{Message:"No records"}]), n);
-      });
+      if (!dist) return showStatus("Top bar se District select karein.", true);
+      const rows = await fetchDetailsRows(dist), wb = XLSX.utils.book_new();
+      [["All_GPs",rows],["Vacant",rows.filter(r=>matchesStatusFilter(r,"VACANT"))],["Active_Growth",rows.filter(r=>matchesStatusFilter(r,"ACTIVE_GROWTH"))],["Dropped_Active",rows.filter(r=>matchesStatusFilter(r,"DROPPED_ACTIVE"))],["Added_By_DM",rows.filter(r=>matchesStatusFilter(r,"DM_ADDED"))]].forEach(([n,l])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(l.length?l.map(formatExportRow):[{Message:"No records"}]),n));
       XLSX.writeFile(wb, `CSC_CG_${dist}_Action_Pack.xlsx`);
     }
     function downloadDistrictExcel() {
@@ -494,16 +494,15 @@
       if (dist !== "ALL") return exportPdf(await fetchDetailsRows(dist), `CSC CG — ${dist} Review`, `CSC_CG_${dist}_Review.pdf`);
       if (!summaryData) return;
       const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
-      doc.setFontSize(13); doc.text("CSC Chhattisgarh — District Review", 32, 32);
-      doc.autoTable({ startY: 48, head: [["District","Risk","GP","Active","Growth","Dropped","Vacant","DM Added","AMT"]], body: summaryData.districts.map(d => [d.district,d.risk_score,d.total_gp,d.active,d.active_growth,d.dropped_active,d.vacant,d.dm_added,Math.round(d.amt_cur||0)]), styles: { fontSize: 7.5 }, headStyles: { fillColor: [30,58,138] } });
+      const doc = new jsPDF({ orientation:"landscape", unit:"pt", format:"a4" });
+      doc.setFontSize(13); doc.text("CSC CG — District Review", 32, 32);
+      doc.autoTable({ startY:48, head:[["District","Risk","GPs","Active","Growth","Dropped","Vacant","DM Added","AMT"]], body:summaryData.districts.map(d=>[d.district,d.risk_score,d.total_gp,d.active,d.active_growth,d.dropped_active,d.vacant,d.dm_added,Math.round(d.amt_cur||0)]), styles:{fontSize:7.5}, headStyles:{fillColor:[15,23,42]} });
       doc.save("CSC_CG_District_Review.pdf");
     }
     function copyWhatsAppBrief() {
       if (!summaryData) return;
       const t = summaryData.totals;
-      const msg = `*CSC CG — 1 GP 1 VLE Brief (${summaryData.updated_at})*\nTotal GP: ${t.total_gp} | Active: ${t.active} | Growth: +${t.active_growth}\nDropped Active: ${t.dropped_active} | Vacant: ${t.vacant} | Added by DM: ${t.dm_added}\nCur Vol: ₹${((t.amt_cur||0)/1e7).toFixed(2)} Cr`;
-      navigator.clipboard.writeText(msg);
+      navigator.clipboard.writeText(`*CSC CG — 1 GP 1 VLE (${summaryData.updated_at})*\nTotal GP: ${t.total_gp} | Active: ${t.active} | Growth: +${t.active_growth}\nDropped Active: ${t.dropped_active} | Vacant: ${t.vacant} | Added by DM: ${t.dm_added}\nCur Vol: ₹${((t.amt_cur||0)/1e7).toFixed(2)} Cr`);
       showStatus("WhatsApp brief copy ho gaya!");
     }
 
