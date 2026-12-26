@@ -1,501 +1,750 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="light">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CSC Chhattisgarh - 1GP 1VLE MIS Dashboard</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSC Chhattisgarh — 1 GP 1 VLE Live Analytics Portal</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' }
+  </script>
   <style>
-    @media print {
-      .no-print { display: none !important; }
-      body { background: white !important; padding: 0 !important; }
-      .print-full { width: 100% !important; max-width: 100% !important; box-shadow: none !important; border: none !important; }
-      table { font-size: 10px !important; }
-      th, td { padding: 4px 6px !important; }
-      @page { size: landscape; margin: 10mm; }
-    }
+    .clickable-fig { cursor: pointer; transition: transform 0.12s ease, opacity 0.12s ease; }
+    .clickable-fig:hover { transform: scale(1.04); opacity: 0.9; text-decoration: underline; }
+    .heat-card { transition: all 0.2s ease; cursor: pointer; }
+    .heat-card:hover { transform: translateY(-3px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.15); }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen">
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen transition-colors pb-16">
 
-  <!-- Navbar -->
-  <header class="bg-blue-900 text-white shadow-md no-print">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-30 bg-indigo-900 dark:bg-slate-950 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-xl font-bold tracking-wide">CSC Chhattisgarh — 1GP 1VLE MIS Portal</h1>
-        <p class="text-xs text-blue-200" id="lastUpdated">Data loading...</p>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight">CSC Chhattisgarh — 1 GP 1 VLE Live Portal</h1>
+        <p class="text-xs text-indigo-200" id="syncStatus">Loading data...</p>
       </div>
-      <div class="flex gap-2">
-        <button onclick="switchTab('mis')" id="tabMisBtn" class="px-4 py-2 rounded-lg text-sm font-semibold bg-white text-blue-900 shadow">
-          MIS Dashboard
-        </button>
-        <button onclick="switchTab('map')" id="tabMapBtn" class="px-4 py-2 rounded-lg text-sm font-semibold bg-blue-800 text-white hover:bg-blue-700">
-          Map Vacant GP
-        </button>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="fetchLiveData(true)" class="bg-indigo-700 hover:bg-indigo-600 text-xs px-3 py-1.5 rounded-lg font-medium">↻ Sync Now</button>
+        <button onclick="openTab('mapping')" class="bg-emerald-600 hover:bg-emerald-500 text-xs px-3 py-1.5 rounded-lg font-medium">+ Map Vacant GP</button>
+        <button onclick="toggleDarkMode()" class="bg-slate-700 hover:bg-slate-600 text-xs px-3 py-1.5 rounded-lg font-medium" id="darkBtn">🌙 Dark</button>
       </div>
+    </div>
+
+    <!-- NAV TABS -->
+    <div class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto text-xs sm:text-sm">
+      <button onclick="openTab('overview')" id="tab-overview" class="tab-btn px-4 py-2 border-b-2 border-white font-semibold">Overview & Heatmap</button>
+      <button onclick="openTab('districts')" id="tab-districts" class="tab-btn px-4 py-2 border-b-2 border-transparent text-indigo-200 hover:text-white">District Summary</button>
+      <button onclick="openTab('compare')" id="tab-compare" class="tab-btn px-4 py-2 border-b-2 border-transparent text-indigo-200 hover:text-white">Compare Districts</button>
+      <button onclick="openTab('mapping')" id="tab-mapping" class="tab-btn px-4 py-2 border-b-2 border-transparent text-indigo-200 hover:text-white">Vacant GP Search & Map</button>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto p-4 print-full">
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
 
-    <!-- Loading Spinner -->
-    <div id="globalLoader" class="bg-white rounded-xl shadow p-10 text-center my-8">
-      <div class="inline-block w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-3"></div>
-      <p class="text-slate-600 font-medium">Google Sheet se live data fetch ho raha hai...</p>
+    <!-- SMART RED FLAG ALERT BANNER -->
+    <div id="alertBanner" class="hidden bg-red-50 dark:bg-red-950/60 border-l-4 border-red-600 p-4 rounded-r-xl shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-sm font-bold text-red-700 dark:text-red-300">⚠️ Red Flag Alert — Focus Districts (Low Active % / High Vacant or Dropped)</div>
+        <span class="text-xs text-red-600 dark:text-red-400">Click any district to inspect records</span>
+      </div>
+      <div id="alertChips" class="mt-2 flex flex-wrap gap-2"></div>
     </div>
 
-    <!-- ================= TAB 1: MIS DASHBOARD ================= -->
-    <section id="misSection" class="hidden space-y-5">
+    <!-- ==================== TAB 1: OVERVIEW & HEATMAP ==================== -->
+    <section id="view-overview" class="space-y-5">
 
-      <!-- Print Header (Visible only in Print/PDF) -->
-      <div class="hidden print:block text-center mb-4 border-b pb-2">
-        <h2 class="text-xl font-bold">CSC Chhattisgarh — 1GP 1VLE Progress MIS Report</h2>
-        <p class="text-xs text-slate-600" id="printMeta"></p>
+      <!-- FILTERS -->
+      <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm flex flex-wrap gap-3 items-end">
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">District Filter</label>
+          <select id="distFilter" onchange="onDistrictChange()" class="bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm min-w-[180px]">
+            <option value="ALL">All Districts</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Block Filter</label>
+          <select id="blockFilter" onchange="applyFilters()" class="bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm min-w-[180px]">
+            <option value="ALL">All Blocks</option>
+          </select>
+        </div>
+        <div class="ml-auto flex gap-2">
+          <button onclick="shareCurrentSummaryWhatsApp()" class="bg-green-600 hover:bg-green-500 text-white text-xs px-3 py-2 rounded-lg font-medium">📲 Share WhatsApp Card</button>
+          <button onclick="exportFilteredExcel()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs px-3 py-2 rounded-lg font-medium">⬇ Export Excel</button>
+        </div>
       </div>
 
-      <!-- Filters & Actions -->
-      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 no-print">
-        <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-500 mb-1">Report Level (Group By)</label>
-            <select id="groupBy" onchange="renderDashboard()" class="w-full border border-slate-300 rounded-lg p-2 text-sm font-semibold bg-blue-50 text-blue-900">
-              <option value="district">District Wise</option>
-              <option value="subdistrict">Subdistrict Wise</option>
-              <option value="block">Block Wise</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-500 mb-1">Filter District</label>
-            <select id="fDist" onchange="onFilterDist()" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
-              <option value="">All Districts</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-500 mb-1">Filter Subdistrict</label>
-            <select id="fSubDist" onchange="onFilterSubDist()" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
-              <option value="">All Subdistricts</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-500 mb-1">Filter Block</label>
-            <select id="fBlock" onchange="renderDashboard()" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
-              <option value="">All Blocks</option>
-            </select>
-          </div>
-          <div class="flex items-end gap-2">
-            <button onclick="exportExcel()" class="flex-1 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold py-2 px-3 rounded-lg shadow">
-              Excel
-            </button>
-            <button onclick="printPDF()" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold py-2 px-3 rounded-lg shadow">
-              Print / PDF
-            </button>
+      <!-- CLICKABLE KPI CARDS -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div onclick="openDrilldown('ALL', 'Total Gram Panchayats')" class="clickable-fig bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border-t-4 border-indigo-600">
+          <p class="text-xs text-slate-500 dark:text-slate-400">Total GPs</p>
+          <p class="text-2xl font-bold mt-1" id="kpiTotal">0</p>
+        </div>
+        <div onclick="openDrilldown('MAPPED', 'Mapped GPs (CSC ID Present)')" class="clickable-fig bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border-t-4 border-blue-500">
+          <p class="text-xs text-slate-500 dark:text-slate-400">Mapped GPs</p>
+          <p class="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1" id="kpiMapped">0</p>
+        </div>
+        <div onclick="openDrilldown('VACANT', 'Vacant GPs (No CSC ID)')" class="clickable-fig bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border-t-4 border-amber-500">
+          <p class="text-xs text-slate-500 dark:text-slate-400">Vacant GPs</p>
+          <p class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1" id="kpiVacant">0</p>
+        </div>
+        <div onclick="openDrilldown('ACTIVE', 'Active VLEs (TXN > 0)')" class="clickable-fig bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border-t-4 border-emerald-500">
+          <p class="text-xs text-slate-500 dark:text-slate-400">Active VLEs</p>
+          <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1" id="kpiActive">0</p>
+        </div>
+        <div onclick="openDrilldown('DROPPED', 'Dropped Active VLEs')" class="clickable-fig bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border-t-4 border-rose-500">
+          <p class="text-xs text-slate-500 dark:text-slate-400">Dropped Active</p>
+          <p class="text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1" id="kpiDropped">0</p>
+        </div>
+        <div onclick="openDrilldown('ACTIVE', 'Total Monthly Transactions')" class="clickable-fig bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border-t-4 border-purple-500">
+          <p class="text-xs text-slate-500 dark:text-slate-400">Total TXN Volume</p>
+          <p class="text-2xl font-bold text-purple-600 dark:text-purple-400 mt-1" id="kpiTxn">0</p>
+        </div>
+      </div>
+
+      <!-- DAILY TARGET RUN-RATE CALCULATOR -->
+      <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-sm font-bold">🎯 Daily Target Run-Rate Calculator</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Mahine ke bache hue dino ke hisaab se required daily transactions</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-sm">
+          <label class="flex items-center gap-2">
+            <span class="text-xs">Monthly Target:</span>
+            <input type="number" id="targetInput" value="500000" oninput="calcRunRate()" class="w-28 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded px-2 py-1 text-xs">
+          </label>
+          <div class="bg-indigo-50 dark:bg-indigo-950/60 px-3 py-1.5 rounded-lg text-xs">
+            Days Left: <strong id="rrDays">0</strong> | Shortfall: <strong id="rrShortfall">0</strong> | Required/Day: <strong id="rrPerDay" class="text-indigo-700 dark:text-indigo-300 text-sm">0</strong>
           </div>
         </div>
       </div>
 
-      <!-- KPI Cards -->
-      <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3" id="kpiContainer">
-        <!-- Populated via JS -->
+      <!-- INTERACTIVE DISTRICT HEATMAP -->
+      <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold">🗺️ Chhattisgarh District Performance Heatmap</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Click any district tile to drill down into all GP/VLE records</p>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> ≥ 70% Active</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-amber-400 inline-block"></span> 40–69% Active</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-rose-500 inline-block"></span> &lt; 40% Active</span>
+          </div>
+        </div>
+        <div id="heatmapGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5"></div>
       </div>
 
-      <!-- Chart -->
-      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 no-print">
-        <h3 class="text-sm font-bold text-slate-700 mb-2">Mapped vs Vacant Gram Panchayats</h3>
-        <div class="h-64">
-          <canvas id="progressChart"></canvas>
-        </div>
+      <!-- CHART -->
+      <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm">
+        <h2 class="text-sm font-bold mb-2">📊 Top 15 Districts — Mapped vs Active vs Vacant</h2>
+        <div class="h-72"><canvas id="distChart"></canvas></div>
       </div>
+    </section>
 
-      <!-- MIS Summary Table -->
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="p-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center no-print">
-          <h3 class="font-bold text-slate-700 text-sm" id="tableTitle">District Wise Summary Report</h3>
-          <input type="text" id="searchInput" oninput="renderDashboard()" placeholder="Search name..." class="border border-slate-300 rounded-lg px-3 py-1 text-sm w-48">
+    <!-- ==================== TAB 2: DISTRICT SUMMARY TABLE ==================== -->
+    <section id="view-districts" class="hidden space-y-4">
+      <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm font-bold">District-Wise Detailed Summary (Har figure clickable hai)</h2>
+          <button onclick="exportDistrictSummaryExcel()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs px-3 py-1.5 rounded-lg">⬇ Download Summary Excel</button>
         </div>
+        <table class="w-full text-xs sm:text-sm text-left border-collapse">
+          <thead class="bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-200 uppercase text-[11px]">
+            <tr>
+              <th class="p-2.5">District</th>
+              <th class="p-2.5 text-right">Total GPs</th>
+              <th class="p-2.5 text-right">Mapped</th>
+              <th class="p-2.5 text-right">Vacant</th>
+              <th class="p-2.5 text-right">Active</th>
+              <th class="p-2.5 text-right">Dropped</th>
+              <th class="p-2.5 text-right">TXN Vol</th>
+              <th class="p-2.5 text-right">Active %</th>
+              <th class="p-2.5 text-center">Quick Actions</th>
+            </tr>
+          </thead>
+          <tbody id="distTableBody" class="divide-y divide-slate-200 dark:divide-slate-700"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: COMPARE DISTRICTS ==================== -->
+    <section id="view-compare" class="hidden space-y-4">
+      <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm">
+        <h2 class="text-sm font-bold mb-3">⚖️ Side-by-Side District Comparison</h2>
+        <div class="flex flex-wrap gap-4 mb-4">
+          <select id="cmpDist1" onchange="renderComparison()" class="bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm min-w-[200px]"></select>
+          <select id="cmpDist2" onchange="renderComparison()" class="bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm min-w-[200px]"></select>
+        </div>
+        <div id="compareResult" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: VACANT GP SEARCH & MAP ==================== -->
+    <section id="view-mapping" class="hidden space-y-4">
+      <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm">
+        <h2 class="text-sm font-bold mb-1">🔎 Vacant GP Quick Search & CSC ID Mapping</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Kisi bhi vacant GP ko search karein aur wahin se naya CSC ID map karein (Sheet mein Remark automatically <strong>"ADDED BY DM"</strong> save hoga).</p>
+        <input type="text" id="vacantSearch" oninput="renderVacantTable()" placeholder="Search by District, Block, GP Name, or LGD Code..." class="w-full sm:w-96 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm mb-3">
         <div class="overflow-x-auto">
-          <table class="w-full text-xs text-left border-collapse" id="misTable">
-            <thead class="bg-slate-800 text-white uppercase">
+          <table class="w-full text-xs sm:text-sm text-left border-collapse">
+            <thead class="bg-slate-100 dark:bg-slate-700 text-[11px] uppercase">
               <tr>
-                <th class="p-2.5 border border-slate-700" id="groupColHeader">District</th>
-                <th class="p-2.5 border border-slate-700 text-right">Total GP</th>
-                <th class="p-2.5 border border-slate-700 text-right">Mapped</th>
-                <th class="p-2.5 border border-slate-700 text-right">Vacant</th>
-                <th class="p-2.5 border border-slate-700 text-right">Mapped %</th>
-                <th class="p-2.5 border border-slate-700 text-right">At Bhawan</th>
-                <th class="p-2.5 border border-slate-700 text-right">PV Block</th>
-                <th class="p-2.5 border border-slate-700 text-right">eKYC Block</th>
-                <th class="p-2.5 border border-slate-700 text-right">CM Active</th>
-                <th class="p-2.5 border border-slate-700 text-right">CM Txn</th>
-                <th class="p-2.5 border border-slate-700 text-right">CM Amt (₹)</th>
-                <th class="p-2.5 border border-slate-700 text-right">Added By DM</th>
+                <th class="p-2">District</th>
+                <th class="p-2">Block</th>
+                <th class="p-2">GP Name</th>
+                <th class="p-2">GP LGD Code</th>
+                <th class="p-2 text-center">Action</th>
               </tr>
             </thead>
-            <tbody id="misTableBody" class="divide-y divide-slate-200"></tbody>
-            <tfoot id="misTableFoot" class="bg-slate-200 font-bold text-slate-900"></tfoot>
+            <tbody id="vacantTableBody" class="divide-y divide-slate-200 dark:divide-slate-700"></tbody>
           </table>
         </div>
       </div>
-
     </section>
-
-    <!-- ================= TAB 2: VACANT GP MAPPING ================= -->
-    <section id="mapSection" class="hidden max-w-lg mx-auto my-4">
-      <div class="bg-white rounded-2xl shadow-lg p-6 border border-slate-200">
-        <div class="text-center mb-5">
-          <h2 class="text-xl font-bold text-slate-800">Map New CSC ID to Vacant GP</h2>
-          <p class="text-xs text-slate-500 mt-1">Sirf bina CSC ID wali Gram Panchayats yahan dikhengi</p>
-        </div>
-
-        <form id="mapForm" class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">District Name</label>
-            <select id="mDist" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-white"></select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Block Name</label>
-            <select id="mBlock" required disabled class="w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-slate-50"></select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Vacant Gram Panchayat</label>
-            <select id="mGP" required disabled class="w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-slate-50"></select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Gram Panchayat Code</label>
-            <input type="text" id="mGPCode" readonly class="w-full border border-slate-200 bg-slate-100 rounded-lg p-2.5 text-sm font-mono">
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">New CSC ID (12 Digits)</label>
-            <input type="text" id="mCscId" maxlength="12" placeholder="Ex: 627345150014" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono">
-            <p id="cscError" class="text-xs text-red-600 mt-1 hidden">CSC ID exactly 12 digits ka number hona chahiye!</p>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">CSC Center at Panchayat Bhawan?</label>
-            <select id="mBhawan" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-white">
-              <option value="YES">YES</option>
-              <option value="NO">NO</option>
-            </select>
-          </div>
-          <div id="msgBox" class="hidden p-3 rounded-lg text-sm font-medium text-center"></div>
-          <button type="submit" id="submitBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg shadow">
-            Submit & Mark ADDED BY DM
-          </button>
-        </form>
-      </div>
-    </section>
-
   </main>
 
+  <!-- ==================== UNIVERSAL DRILL-DOWN MODAL ==================== -->
+  <div id="drillModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-5xl w-full max-h-[85vh] flex flex-col">
+      <div class="p-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="font-bold text-base" id="drillTitle">Detailed Records</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400" id="drillSubtitle">0 records found</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="exportDrilldownExcel()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs px-3 py-1.5 rounded-lg">⬇ Excel</button>
+          <button onclick="closeDrillModal()" class="bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-xs px-3 py-1.5 rounded-lg font-bold">✕ Close</button>
+        </div>
+      </div>
+      <div class="p-3 border-b border-slate-200 dark:border-slate-700">
+        <input type="text" id="drillSearch" oninput="filterDrillTable()" placeholder="Search within these records..." class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm">
+      </div>
+      <div class="overflow-auto p-3 flex-1">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="bg-slate-100 dark:bg-slate-700 sticky top-0">
+            <tr>
+              <th class="p-2">District</th>
+              <th class="p-2">Block</th>
+              <th class="p-2">GP Name</th>
+              <th class="p-2">LGD Code</th>
+              <th class="p-2">CSC ID</th>
+              <th class="p-2">VLE Name</th>
+              <th class="p-2 text-right">TXN Vol</th>
+              <th class="p-2">Status / Remark</th>
+            </tr>
+          </thead>
+          <tbody id="drillBody" class="divide-y divide-slate-200 dark:divide-slate-700"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAP VLE MODAL ==================== -->
+  <div id="mapModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+      <h3 class="font-bold text-base">Map New CSC ID to Vacant GP</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400" id="mapGpInfo"></p>
+      <input type="hidden" id="mapLgdInput">
+      <div>
+        <label class="block text-xs font-medium mb-1">12-Digit CSC ID *</label>
+        <input type="text" id="mapCscId" maxlength="12" placeholder="Enter CSC ID" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-medium mb-1">VLE Name</label>
+        <input type="text" id="mapVleName" placeholder="Enter VLE Name" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-medium mb-1">Mobile Number</label>
+        <input type="text" id="mapMobile" maxlength="10" placeholder="Enter 10-digit mobile" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm">
+      </div>
+      <p class="text-xs text-emerald-600 dark:text-emerald-400">Remark automatically saved as: <strong>ADDED BY DM</strong></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeMapModal()" class="bg-slate-200 dark:bg-slate-700 text-xs px-4 py-2 rounded-lg font-medium">Cancel</button>
+        <button onclick="submitVleMapping()" id="mapSubmitBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-4 py-2 rounded-lg font-medium">Save Mapping</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    // APNA APPS SCRIPT WEB APP URL YAHAN PASTE KAREIN
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzR93HdB4HHBAP01CzYgxWJw5ezc3Te2ysqqVcx9-n_9JsF6tcOzQ1q1J9S0wMYHVFvAw/exec";
+    // APNA GOOGLE APPS SCRIPT WEB APP URL YAHAN PASTE KAREIN
+    const API_URL = "https://script.google.com/macros/s/AKfycbzR93HdB4HHBAP01CzYgxWJw5ezc3Te2ysqqVcx9-n_9JsF6tcOzQ1q1J9S0wMYHVFvAw/exec";
+    const CACHE_KEY = "csc_cg_1gp_cache_v2";
 
     let rawData = [];
-    let currentSummaryRows = [];
+    let filteredData = [];
+    let drillRecords = [];
+    let districtStats = [];
     let chartInstance = null;
 
-    function switchTab(tab) {
-      document.getElementById("misSection").classList.toggle("hidden", tab !== "mis");
-      document.getElementById("mapSection").classList.toggle("hidden", tab !== "map");
-      
-      document.getElementById("tabMisBtn").className = tab === "mis"
-        ? "px-4 py-2 rounded-lg text-sm font-semibold bg-white text-blue-900 shadow"
-        : "px-4 py-2 rounded-lg text-sm font-semibold bg-blue-800 text-white hover:bg-blue-700";
-      document.getElementById("tabMapBtn").className = tab === "map"
-        ? "px-4 py-2 rounded-lg text-sm font-semibold bg-white text-blue-900 shadow"
-        : "px-4 py-2 rounded-lg text-sm font-semibold bg-blue-800 text-white hover:bg-blue-700";
+    // Flexible column matcher so any similar Excel header works smoothly
+    function pick(row, keys, fallback = '') {
+      for (const k of keys) {
+        if (row[k] !== undefined && row[k] !== '') return row[k];
+      }
+      const lowerKeys = Object.keys(row).map(rk => ({ orig: rk, low: rk.toLowerCase() }));
+      for (const k of keys) {
+        const match = lowerKeys.find(lk => lk.low.includes(k.toLowerCase()));
+        if (match && row[match.orig] !== undefined && row[match.orig] !== '') return row[match.orig];
+      }
+      return fallback;
     }
 
-    async function loadData() {
+    function normalizeRow(r) {
+      const cscId = String(pick(r, ['CSC_ID', 'CSC ID', 'CSCID'], '')).trim();
+      const txn = Number(pick(r, ['CURRENT MONTH TXN', 'TXN', 'VOLUME', 'TOTAL TXN', 'COUNT'], 0)) || 0;
+      const prevActive = String(pick(r, ['PREV ACTIVE', 'PREV_ACTIVE', 'LAST MONTH ACTIVE'], '')).toUpperCase();
+      const status = String(pick(r, ['STATUS'], '')).trim();
+      const isMapped = cscId !== '' && cscId !== '-' && cscId !== '0';
+      const isActive = isMapped && txn > 0;
+      const isDropped = isMapped && txn === 0 && (prevActive === 'YES' || prevActive === '1' || status.toLowerCase().includes('drop'));
+      return {
+        district: String(pick(r, ['DISTRICT', 'DIST'], 'Unknown')).trim(),
+        block: String(pick(r, ['BLOCK'], 'Unknown')).trim(),
+        gpName: String(pick(r, ['GP NAME', 'GRAM PANCHAYAT', 'GP_NAME', 'GP'], '')).trim(),
+        lgd: String(pick(r, ['GP LGD', 'LGD', 'GP CODE'], '')).trim(),
+        cscId: isMapped ? cscId : '',
+        vleName: String(pick(r, ['VLE NAME', 'VLE_NAME', 'NAME'], '')).trim(),
+        txn,
+        remark: String(pick(r, ['REMARK', 'REMARKS'], '')).trim(),
+        isMapped,
+        isVacant: !isMapped,
+        isActive,
+        isDropped
+      };
+    }
+
+    // INIT WITH LOCALSTORAGE CACHE
+    window.addEventListener('DOMContentLoaded', () => {
+      if (localStorage.getItem('darkMode') === '1') {
+        document.documentElement.classList.add('dark');
+        document.getElementById('darkBtn').textContent = '☀️ Light';
+      }
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached);
+          rawData = parsed.records.map(normalizeRow);
+          document.getElementById('syncStatus').textContent = `Cached Load • Last synced: ${new Date(parsed.time).toLocaleString('en-IN')}`;
+          initUI();
+        } catch (e) {}
+      }
+      fetchLiveData(false);
+    });
+
+    async function fetchLiveData(forceAlert) {
+      document.getElementById('syncStatus').textContent = "Syncing live data from Google Sheet...";
       try {
-        const res = await fetch(SCRIPT_URL);
+        const res = await fetch(API_URL);
         const json = await res.json();
-        if (json.status !== "success") throw new Error(json.message);
-
-        rawData = json.data;
-        document.getElementById("lastUpdated").textContent = "Last Updated: " + (json.updatedAt || new Date().toLocaleString("en-IN"));
-
-        populateMISFilters();
-        populateMapDistricts();
-        renderDashboard();
-
-        document.getElementById("globalLoader").classList.add("hidden");
-        document.getElementById("misSection").classList.remove("hidden");
+        if (json.status === 'success' && Array.isArray(json.records)) {
+          rawData = json.records.map(normalizeRow);
+          localStorage.setItem(CACHE_KEY, JSON.stringify({ time: Date.now(), records: json.records }));
+          document.getElementById('syncStatus').textContent = `Live Synced • ${new Date().toLocaleTimeString('en-IN')} • ${rawData.length.toLocaleString('en-IN')} records`;
+          initUI();
+          if (forceAlert) alert("Data successfully synced!");
+        } else {
+          document.getElementById('syncStatus').textContent = "Sync issue: " + (json.message || 'Check Sheet');
+        }
       } catch (err) {
-        document.getElementById("globalLoader").innerHTML = `<p class="text-red-600 font-semibold">Data load error: ${err.message}</p>`;
+        document.getElementById('syncStatus').textContent = "Offline / Using cached data (" + rawData.length + " rows)";
       }
     }
 
-    // ---------- MIS FILTERS ----------
-    function populateMISFilters() {
-      const dists = [...new Set(rawData.map(r => r.d))].sort();
-      const sel = document.getElementById("fDist");
-      sel.innerHTML = '<option value="">All Districts</option>' + dists.map(d => `<option value="${d}">${d}</option>`).join("");
-      onFilterDist();
+    function initUI() {
+      const dists = [...new Set(rawData.map(r => r.district))].filter(Boolean).sort();
+      const distSel = document.getElementById('distFilter');
+      const prevDist = distSel.value;
+      distSel.innerHTML = `<option value="ALL">All Districts (${dists.length})</option>` + dists.map(d => `<option value="${d}">${d}</option>`).join('');
+      if (dists.includes(prevDist)) distSel.value = prevDist;
+
+      document.getElementById('cmpDist1').innerHTML = dists.map(d => `<option value="${d}">${d}</option>`).join('');
+      document.getElementById('cmpDist2').innerHTML = dists.map((d, i) => `<option value="${d}" ${i === 1 ? 'selected' : ''}>${d}</option>`).join('');
+
+      onDistrictChange();
+      computeDistrictStats();
+      renderHeatmap();
+      renderAlertBanner();
+      renderDistrictTable();
+      renderComparison();
+      renderVacantTable();
     }
 
-    function onFilterDist() {
-      const d = document.getElementById("fDist").value;
-      const filtered = d ? rawData.filter(r => r.d === d) : rawData;
-      const sds = [...new Set(filtered.map(r => r.sd))].sort();
-      document.getElementById("fSubDist").innerHTML = '<option value="">All Subdistricts</option>' + sds.map(s => `<option value="${s}">${s}</option>`).join("");
-      onFilterSubDist();
+    function onDistrictChange() {
+      const d = document.getElementById('distFilter').value;
+      const blocks = [...new Set(rawData.filter(r => d === 'ALL' || r.district === d).map(r => r.block))].sort();
+      const bSel = document.getElementById('blockFilter');
+      bSel.innerHTML = `<option value="ALL">All Blocks (${blocks.length})</option>` + blocks.map(b => `<option value="${b}">${b}</option>`).join('');
+      applyFilters();
     }
 
-    function onFilterSubDist() {
-      const d = document.getElementById("fDist").value;
-      const sd = document.getElementById("fSubDist").value;
-      let filtered = rawData;
-      if (d) filtered = filtered.filter(r => r.d === d);
-      if (sd) filtered = filtered.filter(r => r.sd === sd);
-      const blks = [...new Set(filtered.map(r => r.b))].sort();
-      document.getElementById("fBlock").innerHTML = '<option value="">All Blocks</option>' + blks.map(b => `<option value="${b}">${b}</option>`).join("");
-      renderDashboard();
+    function applyFilters() {
+      const d = document.getElementById('distFilter').value;
+      const b = document.getElementById('blockFilter').value;
+      filteredData = rawData.filter(r => (d === 'ALL' || r.district === d) && (b === 'ALL' || r.block === b));
+
+      const total = filteredData.length;
+      const mapped = filteredData.filter(r => r.isMapped).length;
+      const vacant = filteredData.filter(r => r.isVacant).length;
+      const active = filteredData.filter(r => r.isActive).length;
+      const dropped = filteredData.filter(r => r.isDropped).length;
+      const txn = filteredData.reduce((acc, r) => acc + r.txn, 0);
+
+      document.getElementById('kpiTotal').textContent = total.toLocaleString('en-IN');
+      document.getElementById('kpiMapped').textContent = mapped.toLocaleString('en-IN');
+      document.getElementById('kpiVacant').textContent = vacant.toLocaleString('en-IN');
+      document.getElementById('kpiActive').textContent = active.toLocaleString('en-IN');
+      document.getElementById('kpiDropped').textContent = dropped.toLocaleString('en-IN');
+      document.getElementById('kpiTxn').textContent = txn.toLocaleString('en-IN');
+
+      calcRunRate();
+      renderChart();
     }
 
-    // ---------- RENDER DASHBOARD ----------
-    function renderDashboard() {
-      const groupBy = document.getElementById("groupBy").value;
-      const fDist = document.getElementById("fDist").value;
-      const fSubDist = document.getElementById("fSubDist").value;
-      const fBlock = document.getElementById("fBlock").value;
-      const search = document.getElementById("searchInput").value.trim().toUpperCase();
+    function calcRunRate() {
+      const target = Number(document.getElementById('targetInput').value) || 0;
+      const currentTxn = filteredData.reduce((acc, r) => acc + r.txn, 0);
+      const now = new Date();
+      const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const daysLeft = Math.max(1, lastDay - now.getDate() + 1);
+      const shortfall = Math.max(0, target - currentTxn);
+      const perDay = Math.ceil(shortfall / daysLeft);
 
-      let filtered = rawData;
-      if (fDist) filtered = filtered.filter(r => r.d === fDist);
-      if (fSubDist) filtered = filtered.filter(r => r.sd === fSubDist);
-      if (fBlock) filtered = filtered.filter(r => r.b === fBlock);
+      document.getElementById('rrDays').textContent = daysLeft;
+      document.getElementById('rrShortfall').textContent = shortfall.toLocaleString('en-IN');
+      document.getElementById('rrPerDay').textContent = perDay.toLocaleString('en-IN');
+    }
 
-      const keyMap = { district: "d", subdistrict: "sd", block: "b" };
-      const labelMap = { district: "District", subdistrict: "Subdistrict", block: "Block" };
-      document.getElementById("groupColHeader").textContent = labelMap[groupBy];
-      document.getElementById("tableTitle").textContent = labelMap[groupBy] + " Wise Progress Report";
-
-      const groups = {};
-      const totals = { total: 0, mapped: 0, vacant: 0, bhawan: 0, pvBlock: 0, ekycBlock: 0, cmActive: 0, cmTxn: 0, cmAmt: 0, dmAdded: 0 };
-
-      filtered.forEach(r => {
-        const gKey = r[keyMap[groupBy]] || "UNKNOWN";
-        if (search && !gKey.includes(search)) return;
-
-        if (!groups[gKey]) {
-          groups[gKey] = { name: gKey, total: 0, mapped: 0, vacant: 0, bhawan: 0, pvBlock: 0, ekycBlock: 0, cmActive: 0, cmTxn: 0, cmAmt: 0, dmAdded: 0 };
-        }
-        const g = groups[gKey];
-        const isMapped = r.cid !== "";
-
-        g.total++; totals.total++;
-        if (isMapped) { g.mapped++; totals.mapped++; } else { g.vacant++; totals.vacant++; }
-        if (r.bh === "YES") { g.bhawan++; totals.bhawan++; }
-        if (r.pvb === "YES") { g.pvBlock++; totals.pvBlock++; }
-        if (r.ekb === "YES") { g.ekycBlock++; totals.ekycBlock++; }
-        if (r.cmt > 0) { g.cmActive++; totals.cmActive++; }
-        g.cmTxn += r.cmt; totals.cmTxn += r.cmt;
-        g.cmAmt += r.cma; totals.cmAmt += r.cma;
-        if (r.rmk.toUpperCase().includes("ADDED BY DM")) { g.dmAdded++; totals.dmAdded++; }
+    function computeDistrictStats() {
+      const map = {};
+      rawData.forEach(r => {
+        if (!map[r.district]) map[r.district] = { district: r.district, total: 0, mapped: 0, vacant: 0, active: 0, dropped: 0, txn: 0 };
+        const s = map[r.district];
+        s.total++;
+        if (r.isMapped) s.mapped++;
+        if (r.isVacant) s.vacant++;
+        if (r.isActive) s.active++;
+        if (r.isDropped) s.dropped++;
+        s.txn += r.txn;
       });
-
-      currentSummaryRows = Object.values(groups).sort((a, b) => a.name.localeCompare(b.name));
-
-      // KPI Cards
-      const mapPct = totals.total ? ((totals.mapped / totals.total) * 100).toFixed(1) : "0.0";
-      const kpis = [
-        { label: "Total GP", val: totals.total.toLocaleString("en-IN"), col: "text-slate-800" },
-        { label: "Mapped GP (" + mapPct + "%)", val: totals.mapped.toLocaleString("en-IN"), col: "text-green-700" },
-        { label: "Vacant GP", val: totals.vacant.toLocaleString("en-IN"), col: "text-red-600" },
-        { label: "At Bhawan", val: totals.bhawan.toLocaleString("en-IN"), col: "text-blue-700" },
-        { label: "CM Active", val: totals.cmActive.toLocaleString("en-IN"), col: "text-indigo-700" },
-        { label: "CM Amount (₹)", val: Math.round(totals.cmAmt).toLocaleString("en-IN"), col: "text-emerald-700" }
-      ];
-      document.getElementById("kpiContainer").innerHTML = kpis.map(k => `
-        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200">
-          <div class="text-xs text-slate-500 font-medium">${k.label}</div>
-          <div class="text-lg font-bold ${k.col} mt-1">${k.val}</div>
-        </div>
-      `).join("");
-
-      // Table Body
-      const tbody = document.getElementById("misTableBody");
-      tbody.innerHTML = currentSummaryRows.map(g => {
-        const pct = g.total ? ((g.mapped / g.total) * 100).toFixed(1) : "0.0";
-        return `
-          <tr class="hover:bg-blue-50">
-            <td class="p-2 border border-slate-200 font-semibold">${g.name}</td>
-            <td class="p-2 border border-slate-200 text-right">${g.total}</td>
-            <td class="p-2 border border-slate-200 text-right text-green-700 font-medium">${g.mapped}</td>
-            <td class="p-2 border border-slate-200 text-right text-red-600 font-medium">${g.vacant}</td>
-            <td class="p-2 border border-slate-200 text-right font-semibold">${pct}%</td>
-            <td class="p-2 border border-slate-200 text-right">${g.bhawan}</td>
-            <td class="p-2 border border-slate-200 text-right">${g.pvBlock}</td>
-            <td class="p-2 border border-slate-200 text-right">${g.ekycBlock}</td>
-            <td class="p-2 border border-slate-200 text-right">${g.cmActive}</td>
-            <td class="p-2 border border-slate-200 text-right">${g.cmTxn.toLocaleString("en-IN")}</td>
-            <td class="p-2 border border-slate-200 text-right">${Math.round(g.cmAmt).toLocaleString("en-IN")}</td>
-            <td class="p-2 border border-slate-200 text-right text-blue-700 font-semibold">${g.dmAdded}</td>
-          </tr>
-        `;
-      }).join("");
-
-      // Table Footer
-      document.getElementById("misTableFoot").innerHTML = `
-        <tr>
-          <td class="p-2 border border-slate-300">GRAND TOTAL</td>
-          <td class="p-2 border border-slate-300 text-right">${totals.total}</td>
-          <td class="p-2 border border-slate-300 text-right text-green-800">${totals.mapped}</td>
-          <td class="p-2 border border-slate-300 text-right text-red-700">${totals.vacant}</td>
-          <td class="p-2 border border-slate-300 text-right">${mapPct}%</td>
-          <td class="p-2 border border-slate-300 text-right">${totals.bhawan}</td>
-          <td class="p-2 border border-slate-300 text-right">${totals.pvBlock}</td>
-          <td class="p-2 border border-slate-300 text-right">${totals.ekycBlock}</td>
-          <td class="p-2 border border-slate-300 text-right">${totals.cmActive}</td>
-          <td class="p-2 border border-slate-300 text-right">${totals.cmTxn.toLocaleString("en-IN")}</td>
-          <td class="p-2 border border-slate-300 text-right">${Math.round(totals.cmAmt).toLocaleString("en-IN")}</td>
-          <td class="p-2 border border-slate-300 text-right text-blue-800">${totals.dmAdded}</td>
-        </tr>
-      `;
-
-      // Update Print Meta
-      document.getElementById("printMeta").textContent =
-        `Level: ${labelMap[groupBy]} | District: ${fDist || "ALL"} | Subdistrict: ${fSubDist || "ALL"} | Block: ${fBlock || "ALL"} | Printed: ${new Date().toLocaleString("en-IN")}`;
-
-      // Chart
-      renderChart(currentSummaryRows.slice(0, 35)); // Max 35 bars for readability
+      districtStats = Object.values(map).map(s => ({
+        ...s,
+        activePct: s.total ? Math.round((s.active / s.total) * 100) : 0
+      })).sort((a, b) => b.activePct - a.activePct);
     }
 
-    function renderChart(rows) {
-      const ctx = document.getElementById("progressChart").getContext("2d");
-      if (chartInstance) chartInstance.destroy();
+    function renderAlertBanner() {
+      const lowDists = [...districtStats].sort((a, b) => a.activePct - b.activePct).slice(0, 5);
+      if (!lowDists.length) return;
+      document.getElementById('alertBanner').classList.remove('hidden');
+      document.getElementById('alertChips').innerHTML = lowDists.map(s => `
+        <button onclick="openDistrictDrilldown('${s.district}', 'ALL')" class="bg-red-600 hover:bg-red-700 text-white text-xs px-3 py-1 rounded-full font-medium">
+          ${s.district}: ${s.activePct}% Active (${s.vacant} Vacant)
+        </button>
+      `).join('');
+    }
 
+    function renderHeatmap() {
+      const grid = document.getElementById('heatmapGrid');
+      grid.innerHTML = districtStats.map(s => {
+        let color = "bg-rose-500 text-white";
+        if (s.activePct >= 70) color = "bg-emerald-500 text-white";
+        else if (s.activePct >= 40) color = "bg-amber-400 text-slate-900";
+        return `
+          <div onclick="openDistrictDrilldown('${s.district}', 'ALL')" class="heat-card ${color} rounded-xl p-2.5 text-center shadow-sm">
+            <div class="text-xs font-bold truncate">${s.district}</div>
+            <div class="text-lg font-extrabold leading-tight mt-0.5">${s.activePct}%</div>
+            <div class="text-[10px] opacity-90">${s.active}/${s.total} Active</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderChart() {
+      const top = districtStats.slice(0, 15);
+      const ctx = document.getElementById('distChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
       chartInstance = new Chart(ctx, {
-        type: "bar",
+        type: 'bar',
         data: {
-          labels: rows.map(r => r.name),
+          labels: top.map(d => d.district),
           datasets: [
-            { label: "Mapped GP", data: rows.map(r => r.mapped), backgroundColor: "#16a34a" },
-            { label: "Vacant GP", data: rows.map(r => r.vacant), backgroundColor: "#dc2626" }
+            { label: 'Active', data: top.map(d => d.active), backgroundColor: '#10b981' },
+            { label: 'Vacant', data: top.map(d => d.vacant), backgroundColor: '#f59e0b' },
+            { label: 'Dropped', data: top.map(d => d.dropped), backgroundColor: '#ef4444' }
           ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          scales: { x: { stacked: true }, y: { stacked: true } },
-          plugins: { legend: { position: "top" } }
+          onClick: (e, elements) => {
+            if (elements.length > 0) {
+              const dist = top[elements[0].index].district;
+              openDistrictDrilldown(dist, 'ALL');
+            }
+          }
         }
       });
     }
 
-    // ---------- EXPORT EXCEL & PRINT PDF ----------
-    function exportExcel() {
-      const wb = XLSX.utils.book_new();
-      const tbl = document.getElementById("misTable");
-      const ws = XLSX.utils.table_to_sheet(tbl);
-      const level = document.getElementById("groupBy").value.toUpperCase();
-      XLSX.utils.book_append_sheet(wb, ws, level + "_MIS_REPORT");
-      XLSX.writeFile(wb, `CSC_CG_${level}_MIS_Report.xlsx`);
+    function renderDistrictTable() {
+      const tbody = document.getElementById('distTableBody');
+      tbody.innerHTML = districtStats.map(s => `
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50">
+          <td class="p-2.5 font-semibold clickable-fig text-indigo-600 dark:text-indigo-400" onclick="openDistrictDrilldown('${s.district}', 'ALL')">${s.district}</td>
+          <td class="p-2.5 text-right clickable-fig" onclick="openDistrictDrilldown('${s.district}', 'ALL')">${s.total.toLocaleString('en-IN')}</td>
+          <td class="p-2.5 text-right clickable-fig text-blue-600 dark:text-blue-400" onclick="openDistrictDrilldown('${s.district}', 'MAPPED')">${s.mapped.toLocaleString('en-IN')}</td>
+          <td class="p-2.5 text-right clickable-fig text-amber-600 dark:text-amber-400" onclick="openDistrictDrilldown('${s.district}', 'VACANT')">${s.vacant.toLocaleString('en-IN')}</td>
+          <td class="p-2.5 text-right clickable-fig text-emerald-600 dark:text-emerald-400 font-semibold" onclick="openDistrictDrilldown('${s.district}', 'ACTIVE')">${s.active.toLocaleString('en-IN')}</td>
+          <td class="p-2.5 text-right clickable-fig text-rose-600 dark:text-rose-400" onclick="openDistrictDrilldown('${s.district}', 'DROPPED')">${s.dropped.toLocaleString('en-IN')}</td>
+          <td class="p-2.5 text-right clickable-fig font-medium" onclick="openDistrictDrilldown('${s.district}', 'ACTIVE')">${s.txn.toLocaleString('en-IN')}</td>
+          <td class="p-2.5 text-right font-bold">${s.activePct}%</td>
+          <td class="p-2.5 text-center flex items-center justify-center gap-1.5">
+            <button onclick="shareDistrictWhatsApp('${s.district}')" class="bg-green-600 hover:bg-green-500 text-white text-[10px] px-2 py-1 rounded">WhatsApp</button>
+            <button onclick="generateAdvisoryPDF('${s.district}')" class="bg-rose-600 hover:bg-rose-500 text-white text-[10px] px-2 py-1 rounded">Advisory PDF</button>
+          </td>
+        </tr>
+      `).join('');
     }
 
-    function printPDF() {
-      window.print();
+    function renderComparison() {
+      const d1 = document.getElementById('cmpDist1').value;
+      const d2 = document.getElementById('cmpDist2').value;
+      const s1 = districtStats.find(s => s.district === d1);
+      const s2 = districtStats.find(s => s.district === d2);
+      const card = s => s ? `
+        <div class="bg-slate-50 dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+          <h3 class="text-base font-bold text-indigo-700 dark:text-indigo-400">${s.district}</h3>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="p-2 bg-white dark:bg-slate-800 rounded clickable-fig" onclick="openDistrictDrilldown('${s.district}','ALL')">Total GPs: <strong>${s.total}</strong></div>
+            <div class="p-2 bg-white dark:bg-slate-800 rounded clickable-fig" onclick="openDistrictDrilldown('${s.district}','ACTIVE')">Active VLEs: <strong>${s.active} (${s.activePct}%)</strong></div>
+            <div class="p-2 bg-white dark:bg-slate-800 rounded clickable-fig" onclick="openDistrictDrilldown('${s.district}','VACANT')">Vacant GPs: <strong>${s.vacant}</strong></div>
+            <div class="p-2 bg-white dark:bg-slate-800 rounded clickable-fig" onclick="openDistrictDrilldown('${s.district}','DROPPED')">Dropped: <strong>${s.dropped}</strong></div>
+            <div class="p-2 bg-white dark:bg-slate-800 rounded col-span-2">Total TXN Volume: <strong>${s.txn.toLocaleString('en-IN')}</strong></div>
+          </div>
+        </div>
+      ` : '';
+      document.getElementById('compareResult').innerHTML = card(s1) + card(s2);
     }
 
-    // ---------- VACANT GP MAPPING LOGIC ----------
-    function populateMapDistricts() {
-      const vacant = rawData.filter(r => r.cid === "");
-      const dists = [...new Set(vacant.map(r => r.d))].sort();
-      const mDist = document.getElementById("mDist");
-      mDist.innerHTML = '<option value="">-- District chunein --</option>' + dists.map(d => `<option value="${d}">${d}</option>`).join("");
+    // DRILL-DOWN HANDLERS (FOR EVERY CLICKABLE FIGURE)
+    function openDrilldown(type, title) {
+      drillRecords = filteredData.filter(r => {
+        if (type === 'MAPPED') return r.isMapped;
+        if (type === 'VACANT') return r.isVacant;
+        if (type === 'ACTIVE') return r.isActive;
+        if (type === 'DROPPED') return r.isDropped;
+        return true;
+      });
+      showDrillModal(title, drillRecords);
     }
 
-    document.getElementById("mDist").addEventListener("change", (e) => {
-      const d = e.target.value;
-      const mBlock = document.getElementById("mBlock");
-      const mGP = document.getElementById("mGP");
-      document.getElementById("mGPCode").value = "";
-      mGP.disabled = true;
-      mGP.innerHTML = '<option value="">-- Pehle Block chunein --</option>';
+    function openDistrictDrilldown(district, type) {
+      drillRecords = rawData.filter(r => {
+        if (r.district !== district) return false;
+        if (type === 'MAPPED') return r.isMapped;
+        if (type === 'VACANT') return r.isVacant;
+        if (type === 'ACTIVE') return r.isActive;
+        if (type === 'DROPPED') return r.isDropped;
+        return true;
+      });
+      showDrillModal(`${district} — ${type} Records`, drillRecords);
+    }
 
-      if (!d) { mBlock.disabled = true; return; }
-      const blks = [...new Set(rawData.filter(r => r.cid === "" && r.d === d).map(r => r.b))].sort();
-      mBlock.innerHTML = '<option value="">-- Block chunein --</option>' + blks.map(b => `<option value="${b}">${b}</option>`).join("");
-      mBlock.disabled = false;
-    });
+    function showDrillModal(title, list) {
+      document.getElementById('drillTitle').textContent = title;
+      document.getElementById('drillSubtitle').textContent = `${list.length.toLocaleString('en-IN')} records found`;
+      document.getElementById('drillSearch').value = '';
+      renderDrillRows(list);
+      document.getElementById('drillModal').classList.remove('hidden');
+    }
 
-    document.getElementById("mBlock").addEventListener("change", (e) => {
-      const d = document.getElementById("mDist").value;
-      const b = e.target.value;
-      const mGP = document.getElementById("mGP");
-      document.getElementById("mGPCode").value = "";
+    function renderDrillRows(list) {
+      const slice = list.slice(0, 300); // Fast rendering
+      document.getElementById('drillBody').innerHTML = slice.map(r => `
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50">
+          <td class="p-2">${r.district}</td>
+          <td class="p-2">${r.block}</td>
+          <td class="p-2 font-medium">${r.gpName}</td>
+          <td class="p-2">${r.lgd}</td>
+          <td class="p-2">${r.cscId || '<span class="text-amber-600 font-semibold">Vacant</span>'}</td>
+          <td class="p-2">${r.vleName}</td>
+          <td class="p-2 text-right font-semibold">${r.txn}</td>
+          <td class="p-2">${r.remark || (r.isActive ? 'Active' : r.isDropped ? 'Dropped' : 'Inactive')}</td>
+        </tr>
+      `).join('') + (list.length > 300 ? `<tr><td colspan="8" class="p-2 text-center text-slate-500">Showing first 300 of ${list.length} records. Export Excel for all.</td></tr>` : '');
+    }
 
-      if (!b) { mGP.disabled = true; return; }
-      const gps = rawData.filter(r => r.cid === "" && r.d === d && r.b === b).sort((a, z) => a.gn.localeCompare(z.gn));
-      mGP.innerHTML = '<option value="">-- Gram Panchayat chunein --</option>' + gps.map(g => `<option value="${g.gc}">${g.gn}</option>`).join("");
-      mGP.disabled = false;
-    });
+    function filterDrillTable() {
+      const q = document.getElementById('drillSearch').value.toLowerCase();
+      const filtered = drillRecords.filter(r =>
+        `${r.district} ${r.block} ${r.gpName} ${r.lgd} ${r.cscId} ${r.vleName} ${r.remark}`.toLowerCase().includes(q)
+      );
+      document.getElementById('drillSubtitle').textContent = `${filtered.length.toLocaleString('en-IN')} records shown`;
+      renderDrillRows(filtered);
+    }
 
-    document.getElementById("mGP").addEventListener("change", (e) => {
-      document.getElementById("mGPCode").value = e.target.value || "";
-    });
+    function closeDrillModal() {
+      document.getElementById('drillModal').classList.add('hidden');
+    }
 
-    document.getElementById("mCscId").addEventListener("input", (e) => {
-      e.target.value = e.target.value.replace(/\D/g, "");
-      document.getElementById("cscError").classList.toggle("hidden", e.target.value.length === 0 || e.target.value.length === 12);
-    });
+    // WHATSAPP SHARE CARDS
+    function shareCurrentSummaryWhatsApp() {
+      const d = document.getElementById('distFilter').value;
+      const total = filteredData.length;
+      const active = filteredData.filter(r => r.isActive).length;
+      const vacant = filteredData.filter(r => r.isVacant).length;
+      const dropped = filteredData.filter(r => r.isDropped).length;
+      const txn = filteredData.reduce((a, r) => a + r.txn, 0);
+      const msg = `*CSC Chhattisgarh 1GP-1VLE Update* (${d})\nTotal GPs: ${total}\nActive VLEs: ${active} (${total ? Math.round(active / total * 100) : 0}%)\nVacant GPs: ${vacant}\nDropped Active: ${dropped}\nTotal TXN Volume: ${txn.toLocaleString('en-IN')}\n\nPlease clear pending vacant GPs & dropped VLEs.`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    }
 
-    document.getElementById("mapForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const gpCode = document.getElementById("mGPCode").value.trim();
-      const cscId = document.getElementById("mCscId").value.trim();
-      const atBhawan = document.getElementById("mBhawan").value;
-      const btn = document.getElementById("submitBtn");
-      const msgBox = document.getElementById("msgBox");
+    function shareDistrictWhatsApp(dist) {
+      const s = districtStats.find(x => x.district === dist);
+      if (!s) return;
+      const msg = `*CSC Chhattisgarh — ${s.district} Daily Update*\nTotal GPs: ${s.total}\nMapped: ${s.mapped}\nVacant GPs: ${s.vacant}\nActive VLEs: ${s.active} (${s.activePct}%)\nDropped Active: ${s.dropped}\nTXN Volume: ${s.txn.toLocaleString('en-IN')}\n\nKripya Vacant GPs aur Dropped VLEs par turant action lein.`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    }
 
-      if (cscId.length !== 12) return;
+    // AUTO-GENERATED ADVISORY PDF
+    function generateAdvisoryPDF(dist) {
+      const s = districtStats.find(x => x.district === dist);
+      if (!s) return;
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      doc.setFontSize(14);
+      doc.text("CSC e-Governance Services India Ltd. — Chhattisgarh", 14, 18);
+      doc.setFontSize(11);
+      doc.text(`Official Performance Advisory — ${s.district} District`, 14, 26);
+      doc.text(`Date: ${new Date().toLocaleDateString('en-IN')}`, 14, 32);
 
+      doc.autoTable({
+        startY: 40,
+        head: [['Metric', 'Count / Value']],
+        body: [
+          ['Total Gram Panchayats', s.total],
+          ['Mapped GPs (CSC ID Available)', s.mapped],
+          ['Vacant GPs (Action Required)', s.vacant],
+          ['Active VLEs (Current Month TXN > 0)', `${s.active} (${s.activePct}%)`],
+          ['Dropped Active VLEs', s.dropped],
+          ['Current Month TXN Volume', s.txn.toLocaleString('en-IN')]
+        ]
+      });
+
+      doc.setFontSize(10);
+      doc.text("Direction: Please prioritize mapping of vacant GPs and reactivation of dropped VLEs immediately.", 14, doc.lastAutoTable.finalY + 14);
+      doc.save(`Advisory_${s.district}_${new Date().toISOString().slice(0, 10)}.pdf`);
+    }
+
+    // VACANT GP SEARCH & MAPPING
+    function renderVacantTable() {
+      const q = document.getElementById('vacantSearch').value.toLowerCase();
+      const vacant = rawData.filter(r => r.isVacant && `${r.district} ${r.block} ${r.gpName} ${r.lgd}`.toLowerCase().includes(q)).slice(0, 100);
+      document.getElementById('vacantTableBody').innerHTML = vacant.map(r => `
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50">
+          <td class="p-2">${r.district}</td>
+          <td class="p-2">${r.block}</td>
+          <td class="p-2 font-medium">${r.gpName}</td>
+          <td class="p-2">${r.lgd}</td>
+          <td class="p-2 text-center">
+            <button onclick="openMapModal('${r.lgd}','${r.gpName}','${r.district}')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-2.5 py-1 rounded">Map CSC ID</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openMapModal(lgd, gp, dist) {
+      document.getElementById('mapLgdInput').value = lgd;
+      document.getElementById('mapGpInfo').textContent = `${dist} — ${gp} (LGD: ${lgd})`;
+      document.getElementById('mapCscId').value = '';
+      document.getElementById('mapVleName').value = '';
+      document.getElementById('mapMobile').value = '';
+      document.getElementById('mapModal').classList.remove('hidden');
+    }
+
+    function closeMapModal() {
+      document.getElementById('mapModal').classList.add('hidden');
+    }
+
+    async function submitVleMapping() {
+      const gpLgd = document.getElementById('mapLgdInput').value.trim();
+      const cscId = document.getElementById('mapCscId').value.trim();
+      const vleName = document.getElementById('mapVleName').value.trim();
+      const mobile = document.getElementById('mapMobile').value.trim();
+      if (!cscId) { alert("Please enter CSC ID"); return; }
+
+      const btn = document.getElementById('mapSubmitBtn');
       btn.disabled = true;
-      btn.textContent = "Updating Google Sheet...";
-      msgBox.classList.add("hidden");
+      btn.textContent = "Saving...";
 
       try {
-        const res = await fetch(SCRIPT_URL, {
-          method: "POST",
-          body: JSON.stringify({ gpCode, cscId, atBhawan }),
-          headers: { "Content-Type": "text/plain;charset=utf-8" }
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'map_vle', gpLgd, cscId, vleName, mobile })
         });
-        const result = await res.json();
-
-        msgBox.classList.remove("hidden", "bg-green-100", "text-green-800", "bg-red-100", "text-red-800");
-        if (result.status === "success") {
-          msgBox.classList.add("bg-green-100", "text-green-800");
-          msgBox.textContent = result.message;
-
-          // Local data update taaki MIS aur dropdown turant update ho jayein
-          const item = rawData.find(r => r.gc === gpCode);
-          if (item) {
-            item.cid = cscId;
-            item.mp = "YES";
-            item.bh = atBhawan;
-            item.rmk = "ADDED BY DM";
-          }
-          document.getElementById("mCscId").value = "";
-          document.getElementById("mGPCode").value = "";
-          document.getElementById("mBlock").dispatchEvent(new Event("change"));
-          renderDashboard();
+        const json = await res.json();
+        if (json.status === 'success') {
+          alert("Success! Mapped with remark 'ADDED BY DM'.");
+          closeMapModal();
+          fetchLiveData(false);
         } else {
-          msgBox.classList.add("bg-red-100", "text-red-800");
-          msgBox.textContent = result.message;
+          alert("Error: " + json.message);
         }
-      } catch (err) {
-        msgBox.classList.remove("hidden");
-        msgBox.classList.add("bg-red-100", "text-red-800");
-        msgBox.textContent = "Error: " + err.message;
+      } catch (e) {
+        alert("Failed to connect to Apps Script Web App.");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Submit & Mark ADDED BY DM";
+        btn.textContent = "Save Mapping";
       }
-    });
+    }
 
-    loadData();
+    // EXCEL EXPORTS
+    function exportFilteredExcel() {
+      const ws = XLSX.utils.json_to_sheet(filteredData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Filtered_Data");
+      XLSX.writeFile(wb, `CSC_CG_Data_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    function exportDistrictSummaryExcel() {
+      const ws = XLSX.utils.json_to_sheet(districtStats);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "District_Summary");
+      XLSX.writeFile(wb, `CSC_CG_District_Summary_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    function exportDrilldownExcel() {
+      const ws = XLSX.utils.json_to_sheet(drillRecords);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Drilldown_Records");
+      XLSX.writeFile(wb, `CSC_Drilldown_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    // TABS & DARK MODE
+    function openTab(name) {
+      ['overview', 'districts', 'compare', 'mapping'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== name);
+        const btn = document.getElementById('tab-' + t);
+        if (t === name) {
+          btn.classList.add('border-white', 'font-semibold', 'text-white');
+          btn.classList.remove('border-transparent', 'text-indigo-200');
+        } else {
+          btn.classList.remove('border-white', 'font-semibold', 'text-white');
+          btn.classList.add('border-transparent', 'text-indigo-200');
+        }
+      });
+    }
+
+    function toggleDarkMode() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('darkMode', isDark ? '1' : '0');
+      document.getElementById('darkBtn').textContent = isDark ? '☀️ Light' : '🌙 Dark';
+    }
   </script>
 </body>
 </html>
