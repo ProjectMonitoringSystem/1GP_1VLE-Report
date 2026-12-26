@@ -3,195 +3,233 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>1GP - 1VLE Blank GP Mapping Portal</title>
-  <style>
-    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-    body { background: #f0f4f8; margin: 0; padding: 20px; display: flex; justify-content: center; }
-    .container { background: #fff; max-width: 500px; width: 100%; padding: 25px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-    h2 { margin-top: 0; color: #1a365d; font-size: 20px; text-align: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
-    .form-group { margin-bottom: 16px; }
-    label { display: block; font-weight: 600; margin-bottom: 6px; color: #2d3748; font-size: 14px; }
-    select, input { width: 100%; padding: 10px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 14px; }
-    select:focus, input:focus { outline: none; border-color: #3182ce; box-shadow: 0 0 0 2px rgba(49,130,206,0.2); }
-    button { width: 100%; padding: 12px; background: #2b6cb0; color: #fff; border: none; border-radius: 6px; font-size: 16px; font-weight: 600; cursor: pointer; }
-    button:hover { background: #2c5282; }
-    button:disabled { background: #a0aec0; cursor: not-allowed; }
-    .error-msg { color: #e53e3e; font-size: 12px; margin-top: 4px; display: none; }
-    .status-box { margin-top: 15px; padding: 10px; border-radius: 6px; font-size: 14px; text-align: center; display: none; }
-    .success { background: #c6f6d5; color: #22543d; display: block; }
-    .error { background: #fed7d7; color: #742a2a; display: block; }
-    .loading { text-align: center; color: #4a5568; font-size: 14px; margin-bottom: 15px; }
-  </style>
+  <title>CSC Chhattisgarh - Vacant GP Mapping</title>
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
 
-<div class="container">
-  <h2>CSC Chhattisgarh — 1GP 1VLE Mapping</h2>
-  <div id="loadingMsg" class="loading">Unmapped Gram Panchayats load ho rahi hain...</div>
-
-  <form id="mappingForm" style="display:none;">
-    <div class="form-group">
-      <label for="district">District Name</label>
-      <select id="district" required><option value="">-- Select District --</option></select>
+  <div class="bg-white w-full max-w-lg rounded-2xl shadow-lg p-6 md:p-8 border border-slate-200">
+    <div class="text-center mb-6">
+      <h1 class="text-2xl font-bold text-slate-800">1GP - 1VLE Vacant GP Mapping</h1>
+      <p class="text-sm text-slate-500 mt-1">Sirf bina CSC ID wali Gram Panchayats yahan dikhengi</p>
     </div>
 
-    <div class="form-group">
-      <label for="block">Block Name</label>
-      <select id="block" required disabled><option value="">-- Select Block --</option></select>
+    <div id="loading" class="text-center py-6 text-blue-600 font-medium">
+      Vacant GPs ka data load ho raha hai...
     </div>
 
-    <div class="form-group">
-      <label for="gp">Gram Panchayat Name (Blank CSC ID Only)</label>
-      <select id="gp" required disabled><option value="">-- Select Gram Panchayat --</option></select>
-    </div>
+    <form id="mapForm" class="space-y-4 hidden">
+      <!-- District -->
+      <div>
+        <label class="block text-sm font-semibold text-slate-700 mb-1">District Name</label>
+        <select id="district" required class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+          <option value="">-- District chunein --</option>
+        </select>
+      </div>
 
-    <div class="form-group">
-      <label for="cscId">New CSC ID (12 Digits)</label>
-      <input type="text" id="cscId" maxlength="12" placeholder="Enter 12-digit CSC ID" required>
-      <div id="cscError" class="error-msg">CSC ID exactly 12 numeric digits ka hona chahiye.</div>
-    </div>
+      <!-- Block -->
+      <div>
+        <label class="block text-sm font-semibold text-slate-700 mb-1">Block Name</label>
+        <select id="block" required disabled class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none bg-slate-50">
+          <option value="">-- Pehle District chunein --</option>
+        </select>
+      </div>
 
-    <button type="submit" id="submitBtn">Map CSC ID</button>
-  </form>
+      <!-- Gram Panchayat -->
+      <div>
+        <label class="block text-sm font-semibold text-slate-700 mb-1">Gram Panchayat (Vacant)</label>
+        <select id="gp" required disabled class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none bg-slate-50">
+          <option value="">-- Pehle Block chunein --</option>
+        </select>
+      </div>
 
-  <div id="statusBox" class="status-box"></div>
-</div>
+      <!-- GP Code (Auto-filled) -->
+      <div>
+        <label class="block text-sm font-semibold text-slate-700 mb-1">Gram Panchayat Code</label>
+        <input type="text" id="gpCode" readonly class="w-full border border-slate-200 bg-slate-100 rounded-lg p-2.5 text-slate-600 font-mono">
+      </div>
 
-<script>
-  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzR93HdB4HHBAP01CzYgxWJw5ezc3Te2ysqqVcx9-n_9JsF6tcOzQ1q1J9S0wMYHVFvAw/exec';
-  let unmappedData = [];
+      <!-- New CSC ID -->
+      <div>
+        <label class="block text-sm font-semibold text-slate-700 mb-1">New CSC ID (12 Digits)</label>
+        <input type="text" id="cscId" maxlength="12" placeholder="Ex: 627345150014" required
+               class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none font-mono">
+        <p id="cscError" class="text-xs text-red-600 mt-1 hidden">CSC ID sirf 12 digits ka number hona chahiye!</p>
+      </div>
 
-  const districtSel = document.getElementById('district');
-  const blockSel = document.getElementById('block');
-  const gpSel = document.getElementById('gp');
-  const cscInput = document.getElementById('cscId');
-  const cscError = document.getElementById('cscError');
-  const submitBtn = document.getElementById('submitBtn');
-  const statusBox = document.getElementById('statusBox');
-  const loadingMsg = document.getElementById('loadingMsg');
-  const mappingForm = document.getElementById('mappingForm');
+      <!-- Panchayat Bhawan -->
+      <div>
+        <label class="block text-sm font-semibold text-slate-700 mb-1">CSC Center at Panchayat Bhawan?</label>
+        <select id="atBhawan" required class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+          <option value="YES">YES</option>
+          <option value="NO">NO</option>
+        </select>
+      </div>
 
-  async function loadData() {
-    try {
-      const res = await fetch(`${SCRIPT_URL}?action=getUnmapped`);
-      const json = await res.json();
-      if (json.status === 'success') {
-        unmappedData = json.data;
-        populateDistricts();
-        loadingMsg.style.display = 'none';
-        mappingForm.style.display = 'block';
-      } else {
-        loadingMsg.textContent = 'Error loading data: ' + json.message;
+      <!-- Status Message -->
+      <div id="msgBox" class="hidden p-3 rounded-lg text-sm font-medium text-center"></div>
+
+      <!-- Submit Button -->
+      <button type="submit" id="submitBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition shadow">
+        Map CSC ID (ADDED BY DM)
+      </button>
+    </form>
+  </div>
+
+  <script>
+    // APNA DEPLOY KIYA HUA APPS SCRIPT WEB APP URL YAHAN PASTE KAREIN:
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzR93HdB4HHBAP01CzYgxWJw5ezc3Te2ysqqVcx9-n_9JsF6tcOzQ1q1J9S0wMYHVFvAw/exec";
+
+    let vacantData = [];
+
+    const loadingEl = document.getElementById("loading");
+    const formEl = document.getElementById("mapForm");
+    const distSel = document.getElementById("district");
+    const blockSel = document.getElementById("block");
+    const gpSel = document.getElementById("gp");
+    const gpCodeInput = document.getElementById("gpCode");
+    const cscInput = document.getElementById("cscId");
+    const cscError = document.getElementById("cscError");
+    const msgBox = document.getElementById("msgBox");
+    const submitBtn = document.getElementById("submitBtn");
+
+    // 1. Load Vacant GPs from Google Sheet
+    async function loadData() {
+      try {
+        const res = await fetch(SCRIPT_URL);
+        const json = await res.json();
+
+        if (json.status === "success") {
+          vacantData = json.data;
+          populateDistricts();
+          loadingEl.classList.add("hidden");
+          formEl.classList.remove("hidden");
+        } else {
+          loadingEl.textContent = "Error: " + json.message;
+          loadingEl.classList.replace("text-blue-600", "text-red-600");
+        }
+      } catch (err) {
+        loadingEl.textContent = "Data load karne mein dikkat aayi: " + err.message;
+        loadingEl.classList.replace("text-blue-600", "text-red-600");
       }
-    } catch (err) {
-      loadingMsg.textContent = 'Failed to fetch data. Apps Script URL aur deployment check karein.';
-    }
-  }
-
-  function populateDistricts() {
-    districtSel.innerHTML = '<option value="">-- Select District --</option>';
-    const districts = [...new Set(unmappedData.map(item => item.district))].sort();
-    districts.forEach(d => {
-      districtSel.innerHTML += `<option value="${d}">${d}</option>`;
-    });
-  }
-
-  districtSel.addEventListener('change', () => {
-    const selectedDist = districtSel.value;
-    blockSel.innerHTML = '<option value="">-- Select Block --</option>';
-    gpSel.innerHTML = '<option value="">-- Select Gram Panchayat --</option>';
-    gpSel.disabled = true;
-
-    if (!selectedDist) {
-      blockSel.disabled = true;
-      return;
     }
 
-    const blocks = [...new Set(unmappedData.filter(i => i.district === selectedDist).map(i => i.block))].sort();
-    blocks.forEach(b => {
-      blockSel.innerHTML += `<option value="${b}">${b}</option>`;
-    });
-    blockSel.disabled = false;
-  });
-
-  blockSel.addEventListener('change', () => {
-    const selectedDist = districtSel.value;
-    const selectedBlock = blockSel.value;
-    gpSel.innerHTML = '<option value="">-- Select Gram Panchayat --</option>';
-
-    if (!selectedBlock) {
-      gpSel.disabled = true;
-      return;
-    }
-
-    const gps = unmappedData
-      .filter(i => i.district === selectedDist && i.block === selectedBlock)
-      .sort((a, b) => a.gpName.localeCompare(b.gpName));
-
-    gps.forEach(g => {
-      gpSel.innerHTML += `<option value="${g.gpCode}">${g.gpName} (${g.gpCode})</option>`;
-    });
-    gpSel.disabled = false;
-  });
-
-  cscInput.addEventListener('input', () => {
-    cscInput.value = cscInput.value.replace(/\D/g, '');
-    if (cscInput.value.length > 0 && cscInput.value.length !== 12) {
-      cscError.style.display = 'block';
-    } else {
-      cscError.style.display = 'none';
-    }
-  });
-
-  mappingForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    statusBox.className = 'status-box';
-    statusBox.style.display = 'none';
-
-    const gpCode = gpSel.value;
-    const cscId = cscInput.value.trim();
-
-    if (!/^\d{12}$/.test(cscId)) {
-      cscError.style.display = 'block';
-      return;
-    }
-
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Saving...';
-
-    try {
-      const res = await fetch(SCRIPT_URL, {
-        method: 'POST',
-        body: JSON.stringify({ gpCode, cscId })
+    function populateDistricts() {
+      distSel.innerHTML = '<option value="">-- District chunein --</option>';
+      const districts = [...new Set(vacantData.map(item => item.district))].sort();
+      districts.forEach(d => {
+        if (d) distSel.innerHTML += `<option value="${d}">${d}</option>`;
       });
-      const result = await res.json();
-
-      if (result.status === 'success') {
-        statusBox.textContent = result.message;
-        statusBox.className = 'status-box success';
-        // Remove mapped GP from local list and refresh dropdowns
-        unmappedData = unmappedData.filter(i => i.gpCode !== gpCode);
-        cscInput.value = '';
-        populateDistricts();
-        blockSel.innerHTML = '<option value="">-- Select Block --</option>';
-        blockSel.disabled = true;
-        gpSel.innerHTML = '<option value="">-- Select Gram Panchayat --</option>';
-        gpSel.disabled = true;
-      } else {
-        statusBox.textContent = result.message;
-        statusBox.className = 'status-box error';
-      }
-    } catch (err) {
-      statusBox.textContent = 'Network error. Kripya dobara koshish karein.';
-      statusBox.className = 'status-box error';
-    } finally {
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Map CSC ID';
     }
-  });
 
-  loadData();
-</script>
+    distSel.addEventListener("change", () => {
+      const selectedDist = distSel.value;
+      blockSel.innerHTML = '<option value="">-- Block chunein --</option>';
+      gpSel.innerHTML = '<option value="">-- Pehle Block chunein --</option>';
+      gpCodeInput.value = "";
+      gpSel.disabled = true;
 
+      if (!selectedDist) {
+        blockSel.disabled = true;
+        return;
+      }
+
+      const blocks = [...new Set(
+        vacantData.filter(i => i.district === selectedDist).map(i => i.block)
+      )].sort();
+
+      blocks.forEach(b => {
+        if (b) blockSel.innerHTML += `<option value="${b}">${b}</option>`;
+      });
+      blockSel.disabled = false;
+      blockSel.classList.remove("bg-slate-50");
+    });
+
+    blockSel.addEventListener("change", () => {
+      const selectedDist = distSel.value;
+      const selectedBlock = blockSel.value;
+      gpSel.innerHTML = '<option value="">-- Gram Panchayat chunein --</option>';
+      gpCodeInput.value = "";
+
+      if (!selectedBlock) {
+        gpSel.disabled = true;
+        return;
+      }
+
+      const gps = vacantData
+        .filter(i => i.district === selectedDist && i.block === selectedBlock)
+        .sort((a, b) => a.gpName.localeCompare(b.gpName));
+
+      gps.forEach(g => {
+        gpSel.innerHTML += `<option value="${g.gpCode}">${g.gpName}</option>`;
+      });
+      gpSel.disabled = false;
+      gpSel.classList.remove("bg-slate-50");
+    });
+
+    gpSel.addEventListener("change", () => {
+      gpCodeInput.value = gpSel.value || "";
+    });
+
+    // Live validation for 12-digit CSC ID
+    cscInput.addEventListener("input", () => {
+      cscInput.value = cscInput.value.replace(/\D/g, ""); // Sirf numbers allow
+      if (cscInput.value.length > 0 && cscInput.value.length !== 12) {
+        cscError.classList.remove("hidden");
+      } else {
+        cscError.classList.add("hidden");
+      }
+    });
+
+    // Form Submit
+    formEl.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const cscId = cscInput.value.trim();
+      const gpCode = gpCodeInput.value.trim();
+      const atBhawan = document.getElementById("atBhawan").value;
+
+      if (cscId.length !== 12) {
+        cscError.classList.remove("hidden");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Updating Sheet...";
+      msgBox.classList.add("hidden");
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify({ gpCode, cscId, atBhawan }),
+          headers: { "Content-Type": "text/plain;charset=utf-8" }
+        });
+        const result = await res.json();
+
+        msgBox.classList.remove("hidden", "bg-green-100", "text-green-800", "bg-red-100", "text-red-800");
+        if (result.status === "success") {
+          msgBox.classList.add("bg-green-100", "text-green-800");
+          msgBox.textContent = result.message;
+
+          // List se wo GP hata dein taaki dobara na dikhe
+          vacantData = vacantData.filter(item => item.gpCode !== gpCode);
+          cscInput.value = "";
+          gpCodeInput.value = "";
+          blockSel.dispatchEvent(new Event("change"));
+        } else {
+          msgBox.classList.add("bg-red-100", "text-red-800");
+          msgBox.textContent = result.message;
+        }
+      } catch (err) {
+        msgBox.classList.remove("hidden");
+        msgBox.classList.add("bg-red-100", "text-red-800");
+        msgBox.textContent = "Error: " + err.message;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Map CSC ID (ADDED BY DM)";
+      }
+    });
+
+    loadData();
+  </script>
 </body>
 </html>
