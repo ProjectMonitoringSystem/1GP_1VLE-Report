@@ -14,7 +14,7 @@
   </script>
   <style>
     .clickable-fig { cursor: pointer; transition: transform 0.12s ease, opacity 0.12s ease; }
-    .clickable-fig:hover { transform: scale(1.04); opacity: 0.9; text-decoration: underline; }
+    .clickable-fig:hover { transform: scale(1.03); opacity: 0.92; text-decoration: underline; }
     .heat-card { transition: all 0.2s ease; cursor: pointer; }
     .heat-card:hover { transform: translateY(-3px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.15); }
   </style>
@@ -26,10 +26,11 @@
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-lg sm:text-xl font-bold tracking-tight">CSC Chhattisgarh — 1 GP 1 VLE Live Portal</h1>
-        <p class="text-xs text-indigo-200" id="syncStatus">Loading data...</p>
+        <p class="text-xs text-indigo-200" id="syncStatus">Initializing...</p>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
-        <button onclick="fetchLiveData(true)" class="bg-indigo-700 hover:bg-indigo-600 text-xs px-3 py-1.5 rounded-lg font-medium">↻ Sync Now</button>
+        <button onclick="fetchLiveData(true, false)" class="bg-indigo-700 hover:bg-indigo-600 text-xs px-3 py-1.5 rounded-lg font-medium">↻ Sync Now</button>
+        <button onclick="fetchLiveData(true, true)" class="bg-amber-600 hover:bg-amber-500 text-xs px-3 py-1.5 rounded-lg font-medium">⚡ Force Live</button>
         <button onclick="openTab('mapping')" class="bg-emerald-600 hover:bg-emerald-500 text-xs px-3 py-1.5 rounded-lg font-medium">+ Map Vacant GP</button>
         <button onclick="toggleDarkMode()" class="bg-slate-700 hover:bg-slate-600 text-xs px-3 py-1.5 rounded-lg font-medium" id="darkBtn">🌙 Dark</button>
       </div>
@@ -44,6 +45,30 @@
     </div>
   </header>
 
+  <!-- AUTO-SYNC & % INDICATOR BAR -->
+  <div class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-[96px] sm:top-[100px] z-20">
+    <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 min-w-[240px] flex-1">
+        <span id="syncStageText" class="font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap">Idle</span>
+        <div class="flex-1 h-2.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+          <div id="syncProgressBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%;"></div>
+        </div>
+        <span id="syncPercentText" class="font-bold text-indigo-700 dark:text-indigo-300 w-10 text-right">0%</span>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-slate-500 dark:text-slate-400">Next Auto-Sync: <strong id="nextSyncCountdown">--</strong></span>
+        <select id="autoSyncInterval" onchange="resetAutoSyncTimer()" class="bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded px-2 py-1 text-xs">
+          <option value="0">Auto: Off</option>
+          <option value="60">Every 1 min</option>
+          <option value="180" selected>Every 3 min</option>
+          <option value="300">Every 5 min</option>
+          <option value="600">Every 10 min</option>
+        </select>
+        <button onclick="toggleAutoSyncPause()" id="pauseSyncBtn" class="bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 px-2.5 py-1 rounded font-medium">⏸ Pause</button>
+      </div>
+    </div>
+  </div>
+
   <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
 
     <!-- SMART RED FLAG ALERT BANNER -->
@@ -55,10 +80,8 @@
       <div id="alertChips" class="mt-2 flex flex-wrap gap-2"></div>
     </div>
 
-    <!-- ==================== TAB 1: OVERVIEW & HEATMAP ==================== -->
+    <!-- TAB 1: OVERVIEW & HEATMAP -->
     <section id="view-overview" class="space-y-5">
-
-      <!-- FILTERS -->
       <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm flex flex-wrap gap-3 items-end">
         <div>
           <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">District Filter</label>
@@ -146,7 +169,7 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 2: DISTRICT SUMMARY TABLE ==================== -->
+    <!-- TAB 2: DISTRICT SUMMARY -->
     <section id="view-districts" class="hidden space-y-4">
       <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm overflow-x-auto">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -172,7 +195,7 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 3: COMPARE DISTRICTS ==================== -->
+    <!-- TAB 3: COMPARE DISTRICTS -->
     <section id="view-compare" class="hidden space-y-4">
       <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm">
         <h2 class="text-sm font-bold mb-3">⚖️ Side-by-Side District Comparison</h2>
@@ -184,7 +207,7 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 4: VACANT GP SEARCH & MAP ==================== -->
+    <!-- TAB 4: VACANT GP SEARCH & MAP -->
     <section id="view-mapping" class="hidden space-y-4">
       <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm">
         <h2 class="text-sm font-bold mb-1">🔎 Vacant GP Quick Search & CSC ID Mapping</h2>
@@ -208,7 +231,7 @@
     </section>
   </main>
 
-  <!-- ==================== UNIVERSAL DRILL-DOWN MODAL ==================== -->
+  <!-- DRILL-DOWN MODAL -->
   <div id="drillModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-5xl w-full max-h-[85vh] flex flex-col">
       <div class="p-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
@@ -244,7 +267,7 @@
     </div>
   </div>
 
-  <!-- ==================== MAP VLE MODAL ==================== -->
+  <!-- MAP VLE MODAL -->
   <div id="mapModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
       <h3 class="font-bold text-base">Map New CSC ID to Vacant GP</h3>
@@ -271,9 +294,9 @@
   </div>
 
   <script>
-    // APNA GOOGLE APPS SCRIPT WEB APP URL YAHAN PASTE KAREIN
     const API_URL = "https://script.google.com/macros/s/AKfycbzR93HdB4HHBAP01CzYgxWJw5ezc3Te2ysqqVcx9-n_9JsF6tcOzQ1q1J9S0wMYHVFvAw/exec";
-    const CACHE_KEY = "csc_cg_1gp_cache_v2";
+    const CACHE_KEY = "csc_cg_1gp_cache_v3";
+    const HASH_KEY = "csc_cg_1gp_hash_v3";
 
     let rawData = [];
     let filteredData = [];
@@ -281,7 +304,22 @@
     let districtStats = [];
     let chartInstance = null;
 
-    // Flexible column matcher so any similar Excel header works smoothly
+    const SYNC_STATE = {
+      timerId: null,
+      countdownId: null,
+      remainingSec: 180,
+      paused: false,
+      inFlight: false,
+      lastHash: localStorage.getItem(HASH_KEY) || ''
+    };
+
+    function setSyncProgress(pct, label) {
+      const c = Math.max(0, Math.min(100, Math.round(pct)));
+      document.getElementById('syncProgressBar').style.width = c + '%';
+      document.getElementById('syncPercentText').textContent = c + '%';
+      if (label) document.getElementById('syncStageText').textContent = label;
+    }
+
     function pick(row, keys, fallback = '') {
       for (const k of keys) {
         if (row[k] !== undefined && row[k] !== '') return row[k];
@@ -318,8 +356,79 @@
       };
     }
 
-    // INIT WITH LOCALSTORAGE CACHE
-    window.addEventListener('DOMContentLoaded', () => {
+    function rowsToRecords(json) {
+      if (Array.isArray(json.records)) return json.records;
+      const headers = json.headers || [];
+      const rows = json.rows || [];
+      return rows.map(r => {
+        const obj = {};
+        for (let i = 0; i < headers.length; i++) obj[headers[i]] = r[i] ?? '';
+        return obj;
+      });
+    }
+
+    function computeFastHash(records) {
+      const sample = JSON.stringify(records.slice(0, 40)) + '|' + JSON.stringify(records.slice(-20)) + '|' + records.length;
+      let h = 2166136261;
+      for (let i = 0; i < sample.length; i += 3) {
+        h ^= sample.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16) + ':' + records.length;
+    }
+
+    function fetchViaJsonp(url, timeoutMs = 25000) {
+      return new Promise((resolve, reject) => {
+        const cbName = 'cscJsonp_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+        const script = document.createElement('script');
+        const timer = setTimeout(() => { cleanup(); reject(new Error('JSONP timeout')); }, timeoutMs);
+        function cleanup() {
+          clearTimeout(timer);
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+        window[cbName] = (data) => { cleanup(); resolve(data); };
+        script.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cbName;
+        script.onerror = () => { cleanup(); reject(new Error('JSONP error')); };
+        document.body.appendChild(script);
+      });
+    }
+
+    async function fetchWithTimeoutAndRetry(url, retries = 2, timeoutMs = 15000) {
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        const controller = new AbortController();
+        const t = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          setSyncProgress(25 + attempt * 15, `Fetching sheet (try ${attempt + 1})...`);
+          const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+          clearTimeout(t);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          setSyncProgress(65, 'Parsing response...');
+          return await res.json();
+        } catch (err) {
+          clearTimeout(t);
+          if (attempt === retries) {
+            setSyncProgress(74, 'JSONP fallback sync...');
+            return await fetchViaJsonp(url, 25000);
+          }
+          await new Promise(r => setTimeout(r, 700 * (attempt + 1)));
+        }
+      }
+    }
+
+    async function normalizeInChunks(records) {
+      const out = new Array(records.length);
+      const chunk = 2000;
+      for (let i = 0; i < records.length; i += chunk) {
+        const end = Math.min(records.length, i + chunk);
+        for (let j = i; j < end; j++) out[j] = normalizeRow(records[j]);
+        setSyncProgress(80 + Math.round((end / records.length) * 12), `Normalizing ${end}/${records.length}...`);
+        if (end < records.length) await new Promise(r => setTimeout(r, 0));
+      }
+      return out;
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
       if (localStorage.getItem('darkMode') === '1') {
         document.documentElement.classList.add('dark');
         document.getElementById('darkBtn').textContent = '☀️ Light';
@@ -328,32 +437,93 @@
       if (cached) {
         try {
           const parsed = JSON.parse(cached);
-          rawData = parsed.records.map(normalizeRow);
-          document.getElementById('syncStatus').textContent = `Cached Load • Last synced: ${new Date(parsed.time).toLocaleString('en-IN')}`;
+          setSyncProgress(15, 'Loading local cache...');
+          rawData = await normalizeInChunks(parsed.records || []);
+          document.getElementById('syncStatus').textContent = `Cached • ${new Date(parsed.time).toLocaleTimeString('en-IN')} • ${rawData.length.toLocaleString('en-IN')} rows`;
           initUI();
+          setSyncProgress(45, 'Cache ready, syncing live...');
         } catch (e) {}
       }
-      fetchLiveData(false);
+      fetchLiveData(false, false);
     });
 
-    async function fetchLiveData(forceAlert) {
-      document.getElementById('syncStatus').textContent = "Syncing live data from Google Sheet...";
+    async function fetchLiveData(forceAlert = false, bypassCache = false) {
+      if (SYNC_STATE.inFlight) return;
+      SYNC_STATE.inFlight = true;
+      setSyncProgress(10, 'Connecting to Apps Script...');
+
       try {
-        const res = await fetch(API_URL);
-        const json = await res.json();
-        if (json.status === 'success' && Array.isArray(json.records)) {
-          rawData = json.records.map(normalizeRow);
-          localStorage.setItem(CACHE_KEY, JSON.stringify({ time: Date.now(), records: json.records }));
-          document.getElementById('syncStatus').textContent = `Live Synced • ${new Date().toLocaleTimeString('en-IN')} • ${rawData.length.toLocaleString('en-IN')} records`;
-          initUI();
-          if (forceAlert) alert("Data successfully synced!");
+        const sep = API_URL.includes('?') ? '&' : '?';
+        const url = API_URL + sep + (bypassCache ? 'nocache=1&' : '') + 't=' + Date.now();
+        const json = await fetchWithTimeoutAndRetry(url);
+
+        if (json && json.status === 'success') {
+          const records = rowsToRecords(json);
+          const sig = computeFastHash(records);
+          try {
+            localStorage.setItem(CACHE_KEY, JSON.stringify({ time: Date.now(), records }));
+          } catch (e) {}
+
+          document.getElementById('syncStatus').textContent =
+            `${json.cached ? 'Server-Cached' : 'Live'} Sync • ${new Date().toLocaleTimeString('en-IN')} • ${records.length.toLocaleString('en-IN')} rows`;
+
+          if (sig !== SYNC_STATE.lastHash || rawData.length === 0) {
+            SYNC_STATE.lastHash = sig;
+            try { localStorage.setItem(HASH_KEY, sig); } catch (e) {}
+            rawData = await normalizeInChunks(records);
+            initUI();
+          } else {
+            document.getElementById('syncStatus').textContent += ' (Unchanged)';
+          }
+
+          setSyncProgress(100, 'Synced');
+          if (forceAlert) alert('Data synchronized successfully!');
         } else {
-          document.getElementById('syncStatus').textContent = "Sync issue: " + (json.message || 'Check Sheet');
+          setSyncProgress(0, 'Error: ' + ((json && json.message) || 'Invalid response'));
         }
       } catch (err) {
-        document.getElementById('syncStatus').textContent = "Offline / Using cached data (" + rawData.length + " rows)";
+        setSyncProgress(0, 'Sync failed (using cache)');
+        document.getElementById('syncStatus').textContent =
+          `Sync error (${err.message}) • Cached: ${rawData.length.toLocaleString('en-IN')} rows`;
+      } finally {
+        SYNC_STATE.inFlight = false;
+        resetAutoSyncTimer();
       }
     }
+
+    function resetAutoSyncTimer() {
+      clearInterval(SYNC_STATE.timerId);
+      clearInterval(SYNC_STATE.countdownId);
+      const sec = Number(document.getElementById('autoSyncInterval').value || 0);
+      const cdEl = document.getElementById('nextSyncCountdown');
+      if (!sec || SYNC_STATE.paused) {
+        cdEl.textContent = SYNC_STATE.paused ? 'Paused' : 'Off';
+        return;
+      }
+      SYNC_STATE.remainingSec = sec;
+      cdEl.textContent = SYNC_STATE.remainingSec + 's';
+      SYNC_STATE.countdownId = setInterval(() => {
+        if (SYNC_STATE.paused) return;
+        SYNC_STATE.remainingSec = Math.max(0, SYNC_STATE.remainingSec - 1);
+        cdEl.textContent = SYNC_STATE.remainingSec + 's';
+      }, 1000);
+      SYNC_STATE.timerId = setInterval(() => {
+        if (!SYNC_STATE.paused && !document.hidden) fetchLiveData(false, false);
+      }, sec * 1000);
+    }
+
+    function toggleAutoSyncPause() {
+      SYNC_STATE.paused = !SYNC_STATE.paused;
+      document.getElementById('pauseSyncBtn').textContent = SYNC_STATE.paused ? '▶ Resume' : '⏸ Pause';
+      resetAutoSyncTimer();
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !SYNC_STATE.paused) {
+        const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+        if (!cached || Date.now() - cached.time > 120000) fetchLiveData(false, false);
+      }
+    });
 
     function initUI() {
       const dists = [...new Set(rawData.map(r => r.district))].filter(Boolean).sort();
@@ -413,7 +583,6 @@
       const daysLeft = Math.max(1, lastDay - now.getDate() + 1);
       const shortfall = Math.max(0, target - currentTxn);
       const perDay = Math.ceil(shortfall / daysLeft);
-
       document.getElementById('rrDays').textContent = daysLeft;
       document.getElementById('rrShortfall').textContent = shortfall.toLocaleString('en-IN');
       document.getElementById('rrPerDay').textContent = perDay.toLocaleString('en-IN');
@@ -449,8 +618,7 @@
     }
 
     function renderHeatmap() {
-      const grid = document.getElementById('heatmapGrid');
-      grid.innerHTML = districtStats.map(s => {
+      document.getElementById('heatmapGrid').innerHTML = districtStats.map(s => {
         let color = "bg-rose-500 text-white";
         if (s.activePct >= 70) color = "bg-emerald-500 text-white";
         else if (s.activePct >= 40) color = "bg-amber-400 text-slate-900";
@@ -482,18 +650,14 @@
           responsive: true,
           maintainAspectRatio: false,
           onClick: (e, elements) => {
-            if (elements.length > 0) {
-              const dist = top[elements[0].index].district;
-              openDistrictDrilldown(dist, 'ALL');
-            }
+            if (elements.length > 0) openDistrictDrilldown(top[elements[0].index].district, 'ALL');
           }
         }
       });
     }
 
     function renderDistrictTable() {
-      const tbody = document.getElementById('distTableBody');
-      tbody.innerHTML = districtStats.map(s => `
+      document.getElementById('distTableBody').innerHTML = districtStats.map(s => `
         <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50">
           <td class="p-2.5 font-semibold clickable-fig text-indigo-600 dark:text-indigo-400" onclick="openDistrictDrilldown('${s.district}', 'ALL')">${s.district}</td>
           <td class="p-2.5 text-right clickable-fig" onclick="openDistrictDrilldown('${s.district}', 'ALL')">${s.total.toLocaleString('en-IN')}</td>
@@ -531,7 +695,6 @@
       document.getElementById('compareResult').innerHTML = card(s1) + card(s2);
     }
 
-    // DRILL-DOWN HANDLERS (FOR EVERY CLICKABLE FIGURE)
     function openDrilldown(type, title) {
       drillRecords = filteredData.filter(r => {
         if (type === 'MAPPED') return r.isMapped;
@@ -564,7 +727,7 @@
     }
 
     function renderDrillRows(list) {
-      const slice = list.slice(0, 300); // Fast rendering
+      const slice = list.slice(0, 300);
       document.getElementById('drillBody').innerHTML = slice.map(r => `
         <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50">
           <td class="p-2">${r.district}</td>
@@ -581,18 +744,13 @@
 
     function filterDrillTable() {
       const q = document.getElementById('drillSearch').value.toLowerCase();
-      const filtered = drillRecords.filter(r =>
-        `${r.district} ${r.block} ${r.gpName} ${r.lgd} ${r.cscId} ${r.vleName} ${r.remark}`.toLowerCase().includes(q)
-      );
+      const filtered = drillRecords.filter(r => `${r.district} ${r.block} ${r.gpName} ${r.lgd} ${r.cscId} ${r.vleName} ${r.remark}`.toLowerCase().includes(q));
       document.getElementById('drillSubtitle').textContent = `${filtered.length.toLocaleString('en-IN')} records shown`;
       renderDrillRows(filtered);
     }
 
-    function closeDrillModal() {
-      document.getElementById('drillModal').classList.add('hidden');
-    }
+    function closeDrillModal() { document.getElementById('drillModal').classList.add('hidden'); }
 
-    // WHATSAPP SHARE CARDS
     function shareCurrentSummaryWhatsApp() {
       const d = document.getElementById('distFilter').value;
       const total = filteredData.length;
@@ -600,18 +758,17 @@
       const vacant = filteredData.filter(r => r.isVacant).length;
       const dropped = filteredData.filter(r => r.isDropped).length;
       const txn = filteredData.reduce((a, r) => a + r.txn, 0);
-      const msg = `*CSC Chhattisgarh 1GP-1VLE Update* (${d})\nTotal GPs: ${total}\nActive VLEs: ${active} (${total ? Math.round(active / total * 100) : 0}%)\nVacant GPs: ${vacant}\nDropped Active: ${dropped}\nTotal TXN Volume: ${txn.toLocaleString('en-IN')}\n\nPlease clear pending vacant GPs & dropped VLEs.`;
+      const msg = `*CSC Chhattisgarh 1GP-1VLE Update* (${d})\nTotal GPs: ${total}\nActive VLEs: ${active} (${total ? Math.round(active / total * 100) : 0}%)\nVacant GPs: ${vacant}\nDropped Active: ${dropped}\nTotal TXN Volume: ${txn.toLocaleString('en-IN')}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
     function shareDistrictWhatsApp(dist) {
       const s = districtStats.find(x => x.district === dist);
       if (!s) return;
-      const msg = `*CSC Chhattisgarh — ${s.district} Daily Update*\nTotal GPs: ${s.total}\nMapped: ${s.mapped}\nVacant GPs: ${s.vacant}\nActive VLEs: ${s.active} (${s.activePct}%)\nDropped Active: ${s.dropped}\nTXN Volume: ${s.txn.toLocaleString('en-IN')}\n\nKripya Vacant GPs aur Dropped VLEs par turant action lein.`;
+      const msg = `*CSC Chhattisgarh — ${s.district} Daily Update*\nTotal GPs: ${s.total}\nMapped: ${s.mapped}\nVacant GPs: ${s.vacant}\nActive VLEs: ${s.active} (${s.activePct}%)\nDropped Active: ${s.dropped}\nTXN Volume: ${s.txn.toLocaleString('en-IN')}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
-    // AUTO-GENERATED ADVISORY PDF
     function generateAdvisoryPDF(dist) {
       const s = districtStats.find(x => x.district === dist);
       if (!s) return;
@@ -622,26 +779,21 @@
       doc.setFontSize(11);
       doc.text(`Official Performance Advisory — ${s.district} District`, 14, 26);
       doc.text(`Date: ${new Date().toLocaleDateString('en-IN')}`, 14, 32);
-
       doc.autoTable({
         startY: 40,
         head: [['Metric', 'Count / Value']],
         body: [
           ['Total Gram Panchayats', s.total],
-          ['Mapped GPs (CSC ID Available)', s.mapped],
-          ['Vacant GPs (Action Required)', s.vacant],
-          ['Active VLEs (Current Month TXN > 0)', `${s.active} (${s.activePct}%)`],
+          ['Mapped GPs', s.mapped],
+          ['Vacant GPs', s.vacant],
+          ['Active VLEs', `${s.active} (${s.activePct}%)`],
           ['Dropped Active VLEs', s.dropped],
           ['Current Month TXN Volume', s.txn.toLocaleString('en-IN')]
         ]
       });
-
-      doc.setFontSize(10);
-      doc.text("Direction: Please prioritize mapping of vacant GPs and reactivation of dropped VLEs immediately.", 14, doc.lastAutoTable.finalY + 14);
       doc.save(`Advisory_${s.district}_${new Date().toISOString().slice(0, 10)}.pdf`);
     }
 
-    // VACANT GP SEARCH & MAPPING
     function renderVacantTable() {
       const q = document.getElementById('vacantSearch').value.toLowerCase();
       const vacant = rawData.filter(r => r.isVacant && `${r.district} ${r.block} ${r.gpName} ${r.lgd}`.toLowerCase().includes(q)).slice(0, 100);
@@ -667,9 +819,7 @@
       document.getElementById('mapModal').classList.remove('hidden');
     }
 
-    function closeMapModal() {
-      document.getElementById('mapModal').classList.add('hidden');
-    }
+    function closeMapModal() { document.getElementById('mapModal').classList.add('hidden'); }
 
     async function submitVleMapping() {
       const gpLgd = document.getElementById('mapLgdInput').value.trim();
@@ -677,11 +827,9 @@
       const vleName = document.getElementById('mapVleName').value.trim();
       const mobile = document.getElementById('mapMobile').value.trim();
       if (!cscId) { alert("Please enter CSC ID"); return; }
-
       const btn = document.getElementById('mapSubmitBtn');
       btn.disabled = true;
       btn.textContent = "Saving...";
-
       try {
         const res = await fetch(API_URL, {
           method: 'POST',
@@ -691,7 +839,7 @@
         if (json.status === 'success') {
           alert("Success! Mapped with remark 'ADDED BY DM'.");
           closeMapModal();
-          fetchLiveData(false);
+          fetchLiveData(false, true);
         } else {
           alert("Error: " + json.message);
         }
@@ -703,7 +851,6 @@
       }
     }
 
-    // EXCEL EXPORTS
     function exportFilteredExcel() {
       const ws = XLSX.utils.json_to_sheet(filteredData);
       const wb = XLSX.utils.book_new();
@@ -725,7 +872,6 @@
       XLSX.writeFile(wb, `CSC_Drilldown_${new Date().toISOString().slice(0,10)}.xlsx`);
     }
 
-    // TABS & DARK MODE
     function openTab(name) {
       ['overview', 'districts', 'compare', 'mapping'].forEach(t => {
         document.getElementById('view-' + t).classList.toggle('hidden', t !== name);
