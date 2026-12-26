@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CSC Chhattisgarh — 1 GP 1 VLE Live Analytics Portal (v5)</title>
+  <title>CSC Chhattisgarh — 1 GP 1 VLE Live Analytics Portal (v6)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -37,13 +37,13 @@
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-lg sm:text-xl font-bold tracking-tight">CSC Chhattisgarh — 1 GP 1 VLE Live Portal</h1>
-        <p class="text-xs text-indigo-200" id="syncStatus">Initializing v5...</p>
+        <p class="text-xs text-indigo-200" id="syncStatus">Initializing v6...</p>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
         <button onclick="fetchLiveData(true, false)" class="bg-indigo-700 hover:bg-indigo-600 text-xs px-3 py-1.5 rounded-lg font-medium">↻ Sync Now</button>
         <button onclick="fetchLiveData(true, true)" class="bg-amber-600 hover:bg-amber-500 text-xs px-3 py-1.5 rounded-lg font-medium">⚡ Force Live</button>
         <button onclick="toggleSnapshotMode()" id="snapBtn" class="bg-sky-600 hover:bg-sky-500 text-xs px-3 py-1.5 rounded-lg font-medium">📸 Snap View</button>
-        <button onclick="openTab('mapping')" class="bg-emerald-600 hover:bg-emerald-500 text-xs px-3 py-1.5 rounded-lg font-medium">+ Map Vacant GP</button>
+        <button onclick="openAddMapModal()" class="bg-emerald-600 hover:bg-emerald-500 text-xs px-3 py-1.5 rounded-lg font-medium">+ Map Vacant GP</button>
         <button onclick="toggleDarkMode()" class="bg-slate-700 hover:bg-slate-600 text-xs px-3 py-1.5 rounded-lg font-medium" id="darkBtn">🌙 Dark</button>
       </div>
     </div>
@@ -323,36 +323,51 @@
     </div>
   </div>
 
-  <!-- MAP VLE MODAL -->
+  <!-- ADD / MAP VLE MODAL -->
   <div id="mapModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
-      <h3 class="font-bold text-base">Map New CSC ID to Vacant GP</h3>
-      <p class="text-xs text-slate-500 dark:text-slate-400" id="mapGpInfo"></p>
-      <input type="hidden" id="mapLgdInput">
-      <div>
-        <label class="block text-xs font-medium mb-1">12-Digit CSC ID *</label>
-        <input type="text" id="mapCscId" maxlength="12" placeholder="Enter CSC ID" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm">
-      </div>
-      <div>
-        <label class="block text-xs font-medium mb-1">VLE Name</label>
-        <input type="text" id="mapVleName" placeholder="Enter VLE Name" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm">
-      </div>
-      <div>
-        <label class="block text-xs font-medium mb-1">Mobile Number</label>
-        <input type="text" id="mapMobile" maxlength="10" placeholder="Enter 10-digit mobile" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-3">
+      <h3 class="font-bold text-base" id="mapModalTitle">Add / Map District, Block & GP</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium mb-1">District *</label>
+          <select id="mapDistSelect" onchange="onMapDistSelect()" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm mb-1.5"></select>
+          <input type="text" id="mapDistInput" placeholder="Ya naya District likhein" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Block *</label>
+          <select id="mapBlockSelect" onchange="onMapBlockSelect()" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm mb-1.5"></select>
+          <input type="text" id="mapBlockInput" placeholder="Ya naya Block likhein" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-xs">
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Gram Panchayat (GP Name) *</label>
+          <input type="text" id="mapGpInput" placeholder="Enter GP Name" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">GP LGD Code *</label>
+          <input type="text" id="mapLgdInput" placeholder="Enter LGD Code" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">12-Digit CSC ID *</label>
+          <input type="text" id="mapCscId" maxlength="12" placeholder="Enter CSC ID" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">VLE Name & Mobile</label>
+          <input type="text" id="mapVleName" placeholder="VLE Name" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-xs mb-1.5">
+          <input type="text" id="mapMobile" maxlength="10" placeholder="10-digit Mobile" class="w-full bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-xs">
+        </div>
       </div>
       <p class="text-xs text-emerald-600 dark:text-emerald-400">Remark automatically saved as: <strong>ADDED BY DM</strong></p>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeMapModal()" class="bg-slate-200 dark:bg-slate-700 text-xs px-4 py-2 rounded-lg font-medium">Cancel</button>
-        <button onclick="submitVleMapping()" id="mapSubmitBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-4 py-2 rounded-lg font-medium">Save Mapping</button>
+        <button onclick="submitVleMapping()" id="mapSubmitBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-4 py-2 rounded-lg font-medium">Save & Sync</button>
       </div>
     </div>
   </div>
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbzR93HdB4HHBAP01CzYgxWJw5ezc3Te2ysqqVcx9-n_9JsF6tcOzQ1q1J9S0wMYHVFvAw/exec";
-    const CACHE_KEY = "csc_cg_1gp_cache_v5";
-    const HASH_KEY = "csc_cg_1gp_hash_v5";
+    const CACHE_KEY = "csc_cg_1gp_cache_v6";
+    const HASH_KEY = "csc_cg_1gp_hash_v6";
 
     let rawData = [];
     let filteredData = [];
@@ -382,12 +397,12 @@
       const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
       for (const k of exactKeys) {
         const nk = norm(k);
-        const found = entries.find(([rk, rv]) => norm(rk) === nk && rv !== undefined && String(rv).trim() !== '');
+        const found = entries.find(([rk, rv]) => norm(rk) === nk && rv !== undefined && String(rv).trim() !== '' && String(rv).trim() !== '-');
         if (found) return found[1];
       }
       for (const k of includeKeys) {
         const nk = norm(k);
-        const found = entries.find(([rk, rv]) => norm(rk).includes(nk) && rv !== undefined && String(rv).trim() !== '');
+        const found = entries.find(([rk, rv]) => norm(rk).includes(nk) && rv !== undefined && String(rv).trim() !== '' && String(rv).trim() !== '-');
         if (found) return found[1];
       }
       return fallback;
@@ -406,7 +421,12 @@
     function normalizeRow(r) {
       const cscId = String(pickExactOrIncludes(r, ['CSC_ID', 'CSC ID', 'CSCID'], ['cscid', 'csc_id'], '')).trim();
       const gpName = String(pickExactOrIncludes(r, ['GP NAME', 'GP_NAME', 'GRAM PANCHAYAT', 'GRAMPANCHAYAT'], ['gpname', 'panchayatname', 'gp_name'], '')).trim();
-      const lgd = String(pickExactOrIncludes(r, ['GP LGD CODE', 'GP_LGD_CODE', 'GP LGD', 'LGD CODE', 'LGD_CODE', 'LGD'], ['lgdcode', 'lgd'], '')).trim();
+      const lgd = String(pickExactOrIncludes(
+        r,
+        ['GP LGD CODE', 'GP_LGD_CODE', 'LGD CODE', 'LGD_CODE', 'GRAM PANCHAYAT CODE', 'PANCHAYAT CODE', 'GP LGD', 'LGD'],
+        ['lgdcode', 'gpcode', 'panchayatcode', 'lgd'],
+        ''
+      )).trim();
 
       const txn = Number(pickExactOrIncludes(r, ['CURRENT MONTH TXN', 'TXN', 'TOTAL TXN'], ['monthtxn', 'txnvolume', 'total_txn'], 0)) || 0;
       const prevActive = String(pickExactOrIncludes(r, ['PREV ACTIVE', 'PREV_ACTIVE'], ['prevactive', 'lastmonthactive'], '')).toUpperCase();
@@ -547,9 +567,9 @@
       if (cached) {
         try {
           const parsed = JSON.parse(cached);
-          setSyncProgress(15, 'Loading local cache (v5)...');
+          setSyncProgress(15, 'Loading local cache (v6)...');
           rawData = await normalizeInChunks(parsed.records || []);
-          document.getElementById('syncStatus').textContent = `Cached v5 • ${new Date(parsed.time).toLocaleTimeString('en-IN')} • ${rawData.length.toLocaleString('en-IN')} rows`;
+          document.getElementById('syncStatus').textContent = `Cached v6 • ${new Date(parsed.time).toLocaleTimeString('en-IN')} • ${rawData.length.toLocaleString('en-IN')} rows`;
           initUI();
           setSyncProgress(45, 'Cache ready, syncing live...');
         } catch (e) {}
@@ -923,18 +943,65 @@
           <td class="p-2 font-medium">${r.gpName || '-'}</td>
           <td class="p-2">${r.lgd || '-'}</td>
           <td class="p-2 text-center">
-            <button onclick="openMapModal('${encodeURIComponent(r.lgd)}','${encodeURIComponent(r.gpName)}','${encodeURIComponent(r.district)}')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-2.5 py-1 rounded">Map CSC ID</button>
+            <button onclick="openMapModal('${encodeURIComponent(r.lgd)}','${encodeURIComponent(r.gpName)}','${encodeURIComponent(r.district)}','${encodeURIComponent(r.block)}')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-2.5 py-1 rounded">Map CSC ID</button>
           </td>
         </tr>
       `).join('');
     }
 
-    function openMapModal(lgdEnc, gpEnc, distEnc) {
+    function populateMapDropdowns(selectedDist = '', selectedBlock = '') {
+      const dists = [...new Set(rawData.map(r => r.district).filter(Boolean))].sort();
+      const dSel = document.getElementById('mapDistSelect');
+      dSel.innerHTML = '<option value="">-- Select District --</option>' +
+        dists.map(d => `<option value="${d}">${d}</option>`).join('') +
+        '<option value="__NEW__">+ Add New District</option>';
+      dSel.value = dists.includes(selectedDist) ? selectedDist : (selectedDist ? '__NEW__' : '');
+      document.getElementById('mapDistInput').value = selectedDist;
+      onMapDistSelect(selectedBlock);
+    }
+
+    function onMapDistSelect(presetBlock = '') {
+      const dVal = document.getElementById('mapDistSelect').value;
+      const dInp = document.getElementById('mapDistInput');
+      if (dVal && dVal !== '__NEW__') dInp.value = dVal;
+      const activeDist = dInp.value.trim();
+      const blocks = [...new Set(rawData.filter(r => r.district === activeDist).map(r => r.block).filter(Boolean))].sort();
+      const bSel = document.getElementById('mapBlockSelect');
+      bSel.innerHTML = '<option value="">-- Select Block --</option>' +
+        blocks.map(b => `<option value="${b}">${b}</option>`).join('') +
+        '<option value="__NEW__">+ Add New Block</option>';
+      bSel.value = blocks.includes(presetBlock) ? presetBlock : (presetBlock ? '__NEW__' : '');
+      document.getElementById('mapBlockInput').value = presetBlock;
+    }
+
+    function onMapBlockSelect() {
+      const bVal = document.getElementById('mapBlockSelect').value;
+      if (bVal && bVal !== '__NEW__') document.getElementById('mapBlockInput').value = bVal;
+    }
+
+    function openAddMapModal() {
+      document.getElementById('mapModalTitle').textContent = 'Add New District, Block & GP (Map CSC ID)';
+      populateMapDropdowns(
+        document.getElementById('distFilter').value !== 'ALL' ? document.getElementById('distFilter').value : '',
+        document.getElementById('blockFilter').value !== 'ALL' ? document.getElementById('blockFilter').value : ''
+      );
+      document.getElementById('mapGpInput').value = '';
+      document.getElementById('mapLgdInput').value = '';
+      document.getElementById('mapCscId').value = '';
+      document.getElementById('mapVleName').value = '';
+      document.getElementById('mapMobile').value = '';
+      document.getElementById('mapModal').classList.remove('hidden');
+    }
+
+    function openMapModal(lgdEnc, gpEnc, distEnc, blockEnc = '') {
       const lgd = decodeURIComponent(lgdEnc);
       const gp = decodeURIComponent(gpEnc);
       const dist = decodeURIComponent(distEnc);
+      const block = decodeURIComponent(blockEnc);
+      document.getElementById('mapModalTitle').textContent = 'Map CSC ID to GP';
+      populateMapDropdowns(dist, block);
+      document.getElementById('mapGpInput').value = gp;
       document.getElementById('mapLgdInput').value = lgd;
-      document.getElementById('mapGpInfo').textContent = `${dist} — ${gp || 'GP'} (LGD: ${lgd || 'N/A'})`;
       document.getElementById('mapCscId').value = '';
       document.getElementById('mapVleName').value = '';
       document.getElementById('mapMobile').value = '';
@@ -944,32 +1011,40 @@
     function closeMapModal() { document.getElementById('mapModal').classList.add('hidden'); }
 
     async function submitVleMapping() {
+      const district = document.getElementById('mapDistInput').value.trim();
+      const block = document.getElementById('mapBlockInput').value.trim();
+      const gpName = document.getElementById('mapGpInput').value.trim();
       const gpLgd = document.getElementById('mapLgdInput').value.trim();
       const cscId = document.getElementById('mapCscId').value.trim();
       const vleName = document.getElementById('mapVleName').value.trim();
       const mobile = document.getElementById('mapMobile').value.trim();
-      if (!cscId) { alert("Please enter CSC ID"); return; }
+
+      if (!district || !block || !gpName || !gpLgd || !cscId) {
+        alert('District, Block, GP Name, GP LGD Code aur CSC ID zaroori hain.');
+        return;
+      }
+
       const btn = document.getElementById('mapSubmitBtn');
       btn.disabled = true;
-      btn.textContent = "Saving...";
+      btn.textContent = 'Saving...';
       try {
         const res = await fetch(API_URL, {
           method: 'POST',
-          body: JSON.stringify({ action: 'map_vle', gpLgd, cscId, vleName, mobile })
+          body: JSON.stringify({ action: 'add_map_gp', district, block, gpName, gpLgd, cscId, vleName, mobile })
         });
         const json = await res.json();
         if (json.status === 'success') {
-          alert("Success! Mapped with remark 'ADDED BY DM'.");
+          alert("Saved with remark 'ADDED BY DM'.");
           closeMapModal();
           fetchLiveData(false, true);
         } else {
-          alert("Error: " + json.message);
+          alert('Error: ' + json.message);
         }
       } catch (e) {
-        alert("Failed to connect to Apps Script Web App.");
+        alert('Failed to connect to Apps Script Web App.');
       } finally {
         btn.disabled = false;
-        btn.textContent = "Save Mapping";
+        btn.textContent = 'Save & Sync';
       }
     }
 
@@ -977,7 +1052,7 @@
       const ws = XLSX.utils.json_to_sheet(filteredData);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Filtered_Data");
-      XLSX.writeFile(wb, `CSC_CG_Data_v5_${new Date().toISOString().slice(0,10)}.xlsx`);
+      XLSX.writeFile(wb, `CSC_CG_Data_v6_${new Date().toISOString().slice(0,10)}.xlsx`);
     }
 
     function exportDistrictSummaryExcel() {
@@ -999,15 +1074,15 @@
       }));
       const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "District_Summary_v5");
-      XLSX.writeFile(wb, `CSC_CG_District_Summary_v5_${new Date().toISOString().slice(0,10)}.xlsx`);
+      XLSX.utils.book_append_sheet(wb, ws, "District_Summary_v6");
+      XLSX.writeFile(wb, `CSC_CG_District_Summary_v6_${new Date().toISOString().slice(0,10)}.xlsx`);
     }
 
     function exportDrilldownExcel() {
       const ws = XLSX.utils.json_to_sheet(drillRecords);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Drilldown_Records");
-      XLSX.writeFile(wb, `CSC_Drilldown_v5_${new Date().toISOString().slice(0,10)}.xlsx`);
+      XLSX.writeFile(wb, `CSC_Drilldown_v6_${new Date().toISOString().slice(0,10)}.xlsx`);
     }
 
     function openTab(name) {
