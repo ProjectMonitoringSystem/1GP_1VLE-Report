@@ -3,198 +3,457 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CSC Chhattisgarh - Vacant GP Mapping</title>
+  <title>CSC Chhattisgarh - 1GP 1VLE MIS Dashboard</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; padding: 0 !important; }
+      .print-full { width: 100% !important; max-width: 100% !important; box-shadow: none !important; border: none !important; }
+      table { font-size: 10px !important; }
+      th, td { padding: 4px 6px !important; }
+      @page { size: landscape; margin: 10mm; }
+    }
+  </style>
 </head>
-<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
+<body class="bg-slate-100 text-slate-800 min-h-screen">
 
-  <div class="bg-white w-full max-w-lg rounded-2xl shadow-lg p-6 md:p-8 border border-slate-200">
-    <div class="text-center mb-6">
-      <h1 class="text-2xl font-bold text-slate-800">1GP - 1VLE Vacant GP Mapping</h1>
-      <p class="text-sm text-slate-500 mt-1">Sirf bina CSC ID wali Gram Panchayats yahan dikhengi</p>
+  <!-- Navbar -->
+  <header class="bg-blue-900 text-white shadow-md no-print">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+      <div>
+        <h1 class="text-xl font-bold tracking-wide">CSC Chhattisgarh — 1GP 1VLE MIS Portal</h1>
+        <p class="text-xs text-blue-200" id="lastUpdated">Data loading...</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="switchTab('mis')" id="tabMisBtn" class="px-4 py-2 rounded-lg text-sm font-semibold bg-white text-blue-900 shadow">
+          MIS Dashboard
+        </button>
+        <button onclick="switchTab('map')" id="tabMapBtn" class="px-4 py-2 rounded-lg text-sm font-semibold bg-blue-800 text-white hover:bg-blue-700">
+          Map Vacant GP
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-4 print-full">
+
+    <!-- Loading Spinner -->
+    <div id="globalLoader" class="bg-white rounded-xl shadow p-10 text-center my-8">
+      <div class="inline-block w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-3"></div>
+      <p class="text-slate-600 font-medium">Google Sheet se live data fetch ho raha hai...</p>
     </div>
 
-    <div id="loading" class="text-center py-6 text-blue-600 font-medium">
-      Vacant GPs ka data load ho raha hai...
-    </div>
+    <!-- ================= TAB 1: MIS DASHBOARD ================= -->
+    <section id="misSection" class="hidden space-y-5">
 
-    <form id="mapForm" class="space-y-4 hidden">
-      <!-- District -->
-      <div>
-        <label class="block text-sm font-semibold text-slate-700 mb-1">District Name</label>
-        <select id="district" required class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none bg-white">
-          <option value="">-- District chunein --</option>
-        </select>
+      <!-- Print Header (Visible only in Print/PDF) -->
+      <div class="hidden print:block text-center mb-4 border-b pb-2">
+        <h2 class="text-xl font-bold">CSC Chhattisgarh — 1GP 1VLE Progress MIS Report</h2>
+        <p class="text-xs text-slate-600" id="printMeta"></p>
       </div>
 
-      <!-- Block -->
-      <div>
-        <label class="block text-sm font-semibold text-slate-700 mb-1">Block Name</label>
-        <select id="block" required disabled class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none bg-slate-50">
-          <option value="">-- Pehle District chunein --</option>
-        </select>
+      <!-- Filters & Actions -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 no-print">
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Report Level (Group By)</label>
+            <select id="groupBy" onchange="renderDashboard()" class="w-full border border-slate-300 rounded-lg p-2 text-sm font-semibold bg-blue-50 text-blue-900">
+              <option value="district">District Wise</option>
+              <option value="subdistrict">Subdistrict Wise</option>
+              <option value="block">Block Wise</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Filter District</label>
+            <select id="fDist" onchange="onFilterDist()" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+              <option value="">All Districts</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Filter Subdistrict</label>
+            <select id="fSubDist" onchange="onFilterSubDist()" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+              <option value="">All Subdistricts</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Filter Block</label>
+            <select id="fBlock" onchange="renderDashboard()" class="w-full border border-slate-300 rounded-lg p-2 text-sm">
+              <option value="">All Blocks</option>
+            </select>
+          </div>
+          <div class="flex items-end gap-2">
+            <button onclick="exportExcel()" class="flex-1 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold py-2 px-3 rounded-lg shadow">
+              Excel
+            </button>
+            <button onclick="printPDF()" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold py-2 px-3 rounded-lg shadow">
+              Print / PDF
+            </button>
+          </div>
+        </div>
       </div>
 
-      <!-- Gram Panchayat -->
-      <div>
-        <label class="block text-sm font-semibold text-slate-700 mb-1">Gram Panchayat (Vacant)</label>
-        <select id="gp" required disabled class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none bg-slate-50">
-          <option value="">-- Pehle Block chunein --</option>
-        </select>
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3" id="kpiContainer">
+        <!-- Populated via JS -->
       </div>
 
-      <!-- GP Code (Auto-filled) -->
-      <div>
-        <label class="block text-sm font-semibold text-slate-700 mb-1">Gram Panchayat Code</label>
-        <input type="text" id="gpCode" readonly class="w-full border border-slate-200 bg-slate-100 rounded-lg p-2.5 text-slate-600 font-mono">
+      <!-- Chart -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 no-print">
+        <h3 class="text-sm font-bold text-slate-700 mb-2">Mapped vs Vacant Gram Panchayats</h3>
+        <div class="h-64">
+          <canvas id="progressChart"></canvas>
+        </div>
       </div>
 
-      <!-- New CSC ID -->
-      <div>
-        <label class="block text-sm font-semibold text-slate-700 mb-1">New CSC ID (12 Digits)</label>
-        <input type="text" id="cscId" maxlength="12" placeholder="Ex: 627345150014" required
-               class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none font-mono">
-        <p id="cscError" class="text-xs text-red-600 mt-1 hidden">CSC ID sirf 12 digits ka number hona chahiye!</p>
+      <!-- MIS Summary Table -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center no-print">
+          <h3 class="font-bold text-slate-700 text-sm" id="tableTitle">District Wise Summary Report</h3>
+          <input type="text" id="searchInput" oninput="renderDashboard()" placeholder="Search name..." class="border border-slate-300 rounded-lg px-3 py-1 text-sm w-48">
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse" id="misTable">
+            <thead class="bg-slate-800 text-white uppercase">
+              <tr>
+                <th class="p-2.5 border border-slate-700" id="groupColHeader">District</th>
+                <th class="p-2.5 border border-slate-700 text-right">Total GP</th>
+                <th class="p-2.5 border border-slate-700 text-right">Mapped</th>
+                <th class="p-2.5 border border-slate-700 text-right">Vacant</th>
+                <th class="p-2.5 border border-slate-700 text-right">Mapped %</th>
+                <th class="p-2.5 border border-slate-700 text-right">At Bhawan</th>
+                <th class="p-2.5 border border-slate-700 text-right">PV Block</th>
+                <th class="p-2.5 border border-slate-700 text-right">eKYC Block</th>
+                <th class="p-2.5 border border-slate-700 text-right">CM Active</th>
+                <th class="p-2.5 border border-slate-700 text-right">CM Txn</th>
+                <th class="p-2.5 border border-slate-700 text-right">CM Amt (₹)</th>
+                <th class="p-2.5 border border-slate-700 text-right">Added By DM</th>
+              </tr>
+            </thead>
+            <tbody id="misTableBody" class="divide-y divide-slate-200"></tbody>
+            <tfoot id="misTableFoot" class="bg-slate-200 font-bold text-slate-900"></tfoot>
+          </table>
+        </div>
       </div>
 
-      <!-- Panchayat Bhawan -->
-      <div>
-        <label class="block text-sm font-semibold text-slate-700 mb-1">CSC Center at Panchayat Bhawan?</label>
-        <select id="atBhawan" required class="w-full border border-slate-300 rounded-lg p-2.5 focus:ring-2 focus:ring-blue-500 outline-none bg-white">
-          <option value="YES">YES</option>
-          <option value="NO">NO</option>
-        </select>
+    </section>
+
+    <!-- ================= TAB 2: VACANT GP MAPPING ================= -->
+    <section id="mapSection" class="hidden max-w-lg mx-auto my-4">
+      <div class="bg-white rounded-2xl shadow-lg p-6 border border-slate-200">
+        <div class="text-center mb-5">
+          <h2 class="text-xl font-bold text-slate-800">Map New CSC ID to Vacant GP</h2>
+          <p class="text-xs text-slate-500 mt-1">Sirf bina CSC ID wali Gram Panchayats yahan dikhengi</p>
+        </div>
+
+        <form id="mapForm" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">District Name</label>
+            <select id="mDist" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Block Name</label>
+            <select id="mBlock" required disabled class="w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-slate-50"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Vacant Gram Panchayat</label>
+            <select id="mGP" required disabled class="w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-slate-50"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Gram Panchayat Code</label>
+            <input type="text" id="mGPCode" readonly class="w-full border border-slate-200 bg-slate-100 rounded-lg p-2.5 text-sm font-mono">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">New CSC ID (12 Digits)</label>
+            <input type="text" id="mCscId" maxlength="12" placeholder="Ex: 627345150014" required class="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-mono">
+            <p id="cscError" class="text-xs text-red-600 mt-1 hidden">CSC ID exactly 12 digits ka number hona chahiye!</p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">CSC Center at Panchayat Bhawan?</label>
+            <select id="mBhawan" class="w-full border border-slate-300 rounded-lg p-2.5 text-sm bg-white">
+              <option value="YES">YES</option>
+              <option value="NO">NO</option>
+            </select>
+          </div>
+          <div id="msgBox" class="hidden p-3 rounded-lg text-sm font-medium text-center"></div>
+          <button type="submit" id="submitBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg shadow">
+            Submit & Mark ADDED BY DM
+          </button>
+        </form>
       </div>
+    </section>
 
-      <!-- Status Message -->
-      <div id="msgBox" class="hidden p-3 rounded-lg text-sm font-medium text-center"></div>
-
-      <!-- Submit Button -->
-      <button type="submit" id="submitBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition shadow">
-        Map CSC ID (ADDED BY DM)
-      </button>
-    </form>
-  </div>
+  </main>
 
   <script>
-    // APNA DEPLOY KIYA HUA APPS SCRIPT WEB APP URL YAHAN PASTE KAREIN:
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzR93HdB4HHBAP01CzYgxWJw5ezc3Te2ysqqVcx9-n_9JsF6tcOzQ1q1J9S0wMYHVFvAw/exec";
+    // APNA APPS SCRIPT WEB APP URL YAHAN PASTE KAREIN
+    const SCRIPT_URL = "YAHAN_APNA_WEB_APP_URL_DALEIN";
 
-    let vacantData = [];
+    let rawData = [];
+    let currentSummaryRows = [];
+    let chartInstance = null;
 
-    const loadingEl = document.getElementById("loading");
-    const formEl = document.getElementById("mapForm");
-    const distSel = document.getElementById("district");
-    const blockSel = document.getElementById("block");
-    const gpSel = document.getElementById("gp");
-    const gpCodeInput = document.getElementById("gpCode");
-    const cscInput = document.getElementById("cscId");
-    const cscError = document.getElementById("cscError");
-    const msgBox = document.getElementById("msgBox");
-    const submitBtn = document.getElementById("submitBtn");
+    function switchTab(tab) {
+      document.getElementById("misSection").classList.toggle("hidden", tab !== "mis");
+      document.getElementById("mapSection").classList.toggle("hidden", tab !== "map");
+      
+      document.getElementById("tabMisBtn").className = tab === "mis"
+        ? "px-4 py-2 rounded-lg text-sm font-semibold bg-white text-blue-900 shadow"
+        : "px-4 py-2 rounded-lg text-sm font-semibold bg-blue-800 text-white hover:bg-blue-700";
+      document.getElementById("tabMapBtn").className = tab === "map"
+        ? "px-4 py-2 rounded-lg text-sm font-semibold bg-white text-blue-900 shadow"
+        : "px-4 py-2 rounded-lg text-sm font-semibold bg-blue-800 text-white hover:bg-blue-700";
+    }
 
-    // 1. Load Vacant GPs from Google Sheet
     async function loadData() {
       try {
         const res = await fetch(SCRIPT_URL);
         const json = await res.json();
+        if (json.status !== "success") throw new Error(json.message);
 
-        if (json.status === "success") {
-          vacantData = json.data;
-          populateDistricts();
-          loadingEl.classList.add("hidden");
-          formEl.classList.remove("hidden");
-        } else {
-          loadingEl.textContent = "Error: " + json.message;
-          loadingEl.classList.replace("text-blue-600", "text-red-600");
-        }
+        rawData = json.data;
+        document.getElementById("lastUpdated").textContent = "Last Updated: " + (json.updatedAt || new Date().toLocaleString("en-IN"));
+
+        populateMISFilters();
+        populateMapDistricts();
+        renderDashboard();
+
+        document.getElementById("globalLoader").classList.add("hidden");
+        document.getElementById("misSection").classList.remove("hidden");
       } catch (err) {
-        loadingEl.textContent = "Data load karne mein dikkat aayi: " + err.message;
-        loadingEl.classList.replace("text-blue-600", "text-red-600");
+        document.getElementById("globalLoader").innerHTML = `<p class="text-red-600 font-semibold">Data load error: ${err.message}</p>`;
       }
     }
 
-    function populateDistricts() {
-      distSel.innerHTML = '<option value="">-- District chunein --</option>';
-      const districts = [...new Set(vacantData.map(item => item.district))].sort();
-      districts.forEach(d => {
-        if (d) distSel.innerHTML += `<option value="${d}">${d}</option>`;
+    // ---------- MIS FILTERS ----------
+    function populateMISFilters() {
+      const dists = [...new Set(rawData.map(r => r.d))].sort();
+      const sel = document.getElementById("fDist");
+      sel.innerHTML = '<option value="">All Districts</option>' + dists.map(d => `<option value="${d}">${d}</option>`).join("");
+      onFilterDist();
+    }
+
+    function onFilterDist() {
+      const d = document.getElementById("fDist").value;
+      const filtered = d ? rawData.filter(r => r.d === d) : rawData;
+      const sds = [...new Set(filtered.map(r => r.sd))].sort();
+      document.getElementById("fSubDist").innerHTML = '<option value="">All Subdistricts</option>' + sds.map(s => `<option value="${s}">${s}</option>`).join("");
+      onFilterSubDist();
+    }
+
+    function onFilterSubDist() {
+      const d = document.getElementById("fDist").value;
+      const sd = document.getElementById("fSubDist").value;
+      let filtered = rawData;
+      if (d) filtered = filtered.filter(r => r.d === d);
+      if (sd) filtered = filtered.filter(r => r.sd === sd);
+      const blks = [...new Set(filtered.map(r => r.b))].sort();
+      document.getElementById("fBlock").innerHTML = '<option value="">All Blocks</option>' + blks.map(b => `<option value="${b}">${b}</option>`).join("");
+      renderDashboard();
+    }
+
+    // ---------- RENDER DASHBOARD ----------
+    function renderDashboard() {
+      const groupBy = document.getElementById("groupBy").value;
+      const fDist = document.getElementById("fDist").value;
+      const fSubDist = document.getElementById("fSubDist").value;
+      const fBlock = document.getElementById("fBlock").value;
+      const search = document.getElementById("searchInput").value.trim().toUpperCase();
+
+      let filtered = rawData;
+      if (fDist) filtered = filtered.filter(r => r.d === fDist);
+      if (fSubDist) filtered = filtered.filter(r => r.sd === fSubDist);
+      if (fBlock) filtered = filtered.filter(r => r.b === fBlock);
+
+      const keyMap = { district: "d", subdistrict: "sd", block: "b" };
+      const labelMap = { district: "District", subdistrict: "Subdistrict", block: "Block" };
+      document.getElementById("groupColHeader").textContent = labelMap[groupBy];
+      document.getElementById("tableTitle").textContent = labelMap[groupBy] + " Wise Progress Report";
+
+      const groups = {};
+      const totals = { total: 0, mapped: 0, vacant: 0, bhawan: 0, pvBlock: 0, ekycBlock: 0, cmActive: 0, cmTxn: 0, cmAmt: 0, dmAdded: 0 };
+
+      filtered.forEach(r => {
+        const gKey = r[keyMap[groupBy]] || "UNKNOWN";
+        if (search && !gKey.includes(search)) return;
+
+        if (!groups[gKey]) {
+          groups[gKey] = { name: gKey, total: 0, mapped: 0, vacant: 0, bhawan: 0, pvBlock: 0, ekycBlock: 0, cmActive: 0, cmTxn: 0, cmAmt: 0, dmAdded: 0 };
+        }
+        const g = groups[gKey];
+        const isMapped = r.cid !== "";
+
+        g.total++; totals.total++;
+        if (isMapped) { g.mapped++; totals.mapped++; } else { g.vacant++; totals.vacant++; }
+        if (r.bh === "YES") { g.bhawan++; totals.bhawan++; }
+        if (r.pvb === "YES") { g.pvBlock++; totals.pvBlock++; }
+        if (r.ekb === "YES") { g.ekycBlock++; totals.ekycBlock++; }
+        if (r.cmt > 0) { g.cmActive++; totals.cmActive++; }
+        g.cmTxn += r.cmt; totals.cmTxn += r.cmt;
+        g.cmAmt += r.cma; totals.cmAmt += r.cma;
+        if (r.rmk.toUpperCase().includes("ADDED BY DM")) { g.dmAdded++; totals.dmAdded++; }
+      });
+
+      currentSummaryRows = Object.values(groups).sort((a, b) => a.name.localeCompare(b.name));
+
+      // KPI Cards
+      const mapPct = totals.total ? ((totals.mapped / totals.total) * 100).toFixed(1) : "0.0";
+      const kpis = [
+        { label: "Total GP", val: totals.total.toLocaleString("en-IN"), col: "text-slate-800" },
+        { label: "Mapped GP (" + mapPct + "%)", val: totals.mapped.toLocaleString("en-IN"), col: "text-green-700" },
+        { label: "Vacant GP", val: totals.vacant.toLocaleString("en-IN"), col: "text-red-600" },
+        { label: "At Bhawan", val: totals.bhawan.toLocaleString("en-IN"), col: "text-blue-700" },
+        { label: "CM Active", val: totals.cmActive.toLocaleString("en-IN"), col: "text-indigo-700" },
+        { label: "CM Amount (₹)", val: Math.round(totals.cmAmt).toLocaleString("en-IN"), col: "text-emerald-700" }
+      ];
+      document.getElementById("kpiContainer").innerHTML = kpis.map(k => `
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200">
+          <div class="text-xs text-slate-500 font-medium">${k.label}</div>
+          <div class="text-lg font-bold ${k.col} mt-1">${k.val}</div>
+        </div>
+      `).join("");
+
+      // Table Body
+      const tbody = document.getElementById("misTableBody");
+      tbody.innerHTML = currentSummaryRows.map(g => {
+        const pct = g.total ? ((g.mapped / g.total) * 100).toFixed(1) : "0.0";
+        return `
+          <tr class="hover:bg-blue-50">
+            <td class="p-2 border border-slate-200 font-semibold">${g.name}</td>
+            <td class="p-2 border border-slate-200 text-right">${g.total}</td>
+            <td class="p-2 border border-slate-200 text-right text-green-700 font-medium">${g.mapped}</td>
+            <td class="p-2 border border-slate-200 text-right text-red-600 font-medium">${g.vacant}</td>
+            <td class="p-2 border border-slate-200 text-right font-semibold">${pct}%</td>
+            <td class="p-2 border border-slate-200 text-right">${g.bhawan}</td>
+            <td class="p-2 border border-slate-200 text-right">${g.pvBlock}</td>
+            <td class="p-2 border border-slate-200 text-right">${g.ekycBlock}</td>
+            <td class="p-2 border border-slate-200 text-right">${g.cmActive}</td>
+            <td class="p-2 border border-slate-200 text-right">${g.cmTxn.toLocaleString("en-IN")}</td>
+            <td class="p-2 border border-slate-200 text-right">${Math.round(g.cmAmt).toLocaleString("en-IN")}</td>
+            <td class="p-2 border border-slate-200 text-right text-blue-700 font-semibold">${g.dmAdded}</td>
+          </tr>
+        `;
+      }).join("");
+
+      // Table Footer
+      document.getElementById("misTableFoot").innerHTML = `
+        <tr>
+          <td class="p-2 border border-slate-300">GRAND TOTAL</td>
+          <td class="p-2 border border-slate-300 text-right">${totals.total}</td>
+          <td class="p-2 border border-slate-300 text-right text-green-800">${totals.mapped}</td>
+          <td class="p-2 border border-slate-300 text-right text-red-700">${totals.vacant}</td>
+          <td class="p-2 border border-slate-300 text-right">${mapPct}%</td>
+          <td class="p-2 border border-slate-300 text-right">${totals.bhawan}</td>
+          <td class="p-2 border border-slate-300 text-right">${totals.pvBlock}</td>
+          <td class="p-2 border border-slate-300 text-right">${totals.ekycBlock}</td>
+          <td class="p-2 border border-slate-300 text-right">${totals.cmActive}</td>
+          <td class="p-2 border border-slate-300 text-right">${totals.cmTxn.toLocaleString("en-IN")}</td>
+          <td class="p-2 border border-slate-300 text-right">${Math.round(totals.cmAmt).toLocaleString("en-IN")}</td>
+          <td class="p-2 border border-slate-300 text-right text-blue-800">${totals.dmAdded}</td>
+        </tr>
+      `;
+
+      // Update Print Meta
+      document.getElementById("printMeta").textContent =
+        `Level: ${labelMap[groupBy]} | District: ${fDist || "ALL"} | Subdistrict: ${fSubDist || "ALL"} | Block: ${fBlock || "ALL"} | Printed: ${new Date().toLocaleString("en-IN")}`;
+
+      // Chart
+      renderChart(currentSummaryRows.slice(0, 35)); // Max 35 bars for readability
+    }
+
+    function renderChart(rows) {
+      const ctx = document.getElementById("progressChart").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: rows.map(r => r.name),
+          datasets: [
+            { label: "Mapped GP", data: rows.map(r => r.mapped), backgroundColor: "#16a34a" },
+            { label: "Vacant GP", data: rows.map(r => r.vacant), backgroundColor: "#dc2626" }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { x: { stacked: true }, y: { stacked: true } },
+          plugins: { legend: { position: "top" } }
+        }
       });
     }
 
-    distSel.addEventListener("change", () => {
-      const selectedDist = distSel.value;
-      blockSel.innerHTML = '<option value="">-- Block chunein --</option>';
-      gpSel.innerHTML = '<option value="">-- Pehle Block chunein --</option>';
-      gpCodeInput.value = "";
-      gpSel.disabled = true;
+    // ---------- EXPORT EXCEL & PRINT PDF ----------
+    function exportExcel() {
+      const wb = XLSX.utils.book_new();
+      const tbl = document.getElementById("misTable");
+      const ws = XLSX.utils.table_to_sheet(tbl);
+      const level = document.getElementById("groupBy").value.toUpperCase();
+      XLSX.utils.book_append_sheet(wb, ws, level + "_MIS_REPORT");
+      XLSX.writeFile(wb, `CSC_CG_${level}_MIS_Report.xlsx`);
+    }
 
-      if (!selectedDist) {
-        blockSel.disabled = true;
-        return;
-      }
+    function printPDF() {
+      window.print();
+    }
 
-      const blocks = [...new Set(
-        vacantData.filter(i => i.district === selectedDist).map(i => i.block)
-      )].sort();
+    // ---------- VACANT GP MAPPING LOGIC ----------
+    function populateMapDistricts() {
+      const vacant = rawData.filter(r => r.cid === "");
+      const dists = [...new Set(vacant.map(r => r.d))].sort();
+      const mDist = document.getElementById("mDist");
+      mDist.innerHTML = '<option value="">-- District chunein --</option>' + dists.map(d => `<option value="${d}">${d}</option>`).join("");
+    }
 
-      blocks.forEach(b => {
-        if (b) blockSel.innerHTML += `<option value="${b}">${b}</option>`;
-      });
-      blockSel.disabled = false;
-      blockSel.classList.remove("bg-slate-50");
+    document.getElementById("mDist").addEventListener("change", (e) => {
+      const d = e.target.value;
+      const mBlock = document.getElementById("mBlock");
+      const mGP = document.getElementById("mGP");
+      document.getElementById("mGPCode").value = "";
+      mGP.disabled = true;
+      mGP.innerHTML = '<option value="">-- Pehle Block chunein --</option>';
+
+      if (!d) { mBlock.disabled = true; return; }
+      const blks = [...new Set(rawData.filter(r => r.cid === "" && r.d === d).map(r => r.b))].sort();
+      mBlock.innerHTML = '<option value="">-- Block chunein --</option>' + blks.map(b => `<option value="${b}">${b}</option>`).join("");
+      mBlock.disabled = false;
     });
 
-    blockSel.addEventListener("change", () => {
-      const selectedDist = distSel.value;
-      const selectedBlock = blockSel.value;
-      gpSel.innerHTML = '<option value="">-- Gram Panchayat chunein --</option>';
-      gpCodeInput.value = "";
+    document.getElementById("mBlock").addEventListener("change", (e) => {
+      const d = document.getElementById("mDist").value;
+      const b = e.target.value;
+      const mGP = document.getElementById("mGP");
+      document.getElementById("mGPCode").value = "";
 
-      if (!selectedBlock) {
-        gpSel.disabled = true;
-        return;
-      }
-
-      const gps = vacantData
-        .filter(i => i.district === selectedDist && i.block === selectedBlock)
-        .sort((a, b) => a.gpName.localeCompare(b.gpName));
-
-      gps.forEach(g => {
-        gpSel.innerHTML += `<option value="${g.gpCode}">${g.gpName}</option>`;
-      });
-      gpSel.disabled = false;
-      gpSel.classList.remove("bg-slate-50");
+      if (!b) { mGP.disabled = true; return; }
+      const gps = rawData.filter(r => r.cid === "" && r.d === d && r.b === b).sort((a, z) => a.gn.localeCompare(z.gn));
+      mGP.innerHTML = '<option value="">-- Gram Panchayat chunein --</option>' + gps.map(g => `<option value="${g.gc}">${g.gn}</option>`).join("");
+      mGP.disabled = false;
     });
 
-    gpSel.addEventListener("change", () => {
-      gpCodeInput.value = gpSel.value || "";
+    document.getElementById("mGP").addEventListener("change", (e) => {
+      document.getElementById("mGPCode").value = e.target.value || "";
     });
 
-    // Live validation for 12-digit CSC ID
-    cscInput.addEventListener("input", () => {
-      cscInput.value = cscInput.value.replace(/\D/g, ""); // Sirf numbers allow
-      if (cscInput.value.length > 0 && cscInput.value.length !== 12) {
-        cscError.classList.remove("hidden");
-      } else {
-        cscError.classList.add("hidden");
-      }
+    document.getElementById("mCscId").addEventListener("input", (e) => {
+      e.target.value = e.target.value.replace(/\D/g, "");
+      document.getElementById("cscError").classList.toggle("hidden", e.target.value.length === 0 || e.target.value.length === 12);
     });
 
-    // Form Submit
-    formEl.addEventListener("submit", async (e) => {
+    document.getElementById("mapForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const cscId = cscInput.value.trim();
-      const gpCode = gpCodeInput.value.trim();
-      const atBhawan = document.getElementById("atBhawan").value;
+      const gpCode = document.getElementById("mGPCode").value.trim();
+      const cscId = document.getElementById("mCscId").value.trim();
+      const atBhawan = document.getElementById("mBhawan").value;
+      const btn = document.getElementById("submitBtn");
+      const msgBox = document.getElementById("msgBox");
 
-      if (cscId.length !== 12) {
-        cscError.classList.remove("hidden");
-        return;
-      }
+      if (cscId.length !== 12) return;
 
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Updating Sheet...";
+      btn.disabled = true;
+      btn.textContent = "Updating Google Sheet...";
       msgBox.classList.add("hidden");
 
       try {
@@ -210,11 +469,18 @@
           msgBox.classList.add("bg-green-100", "text-green-800");
           msgBox.textContent = result.message;
 
-          // List se wo GP hata dein taaki dobara na dikhe
-          vacantData = vacantData.filter(item => item.gpCode !== gpCode);
-          cscInput.value = "";
-          gpCodeInput.value = "";
-          blockSel.dispatchEvent(new Event("change"));
+          // Local data update taaki MIS aur dropdown turant update ho jayein
+          const item = rawData.find(r => r.gc === gpCode);
+          if (item) {
+            item.cid = cscId;
+            item.mp = "YES";
+            item.bh = atBhawan;
+            item.rmk = "ADDED BY DM";
+          }
+          document.getElementById("mCscId").value = "";
+          document.getElementById("mGPCode").value = "";
+          document.getElementById("mBlock").dispatchEvent(new Event("change"));
+          renderDashboard();
         } else {
           msgBox.classList.add("bg-red-100", "text-red-800");
           msgBox.textContent = result.message;
@@ -224,8 +490,8 @@
         msgBox.classList.add("bg-red-100", "text-red-800");
         msgBox.textContent = "Error: " + err.message;
       } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Map CSC ID (ADDED BY DM)";
+        btn.disabled = false;
+        btn.textContent = "Submit & Mark ADDED BY DM";
       }
     });
 
