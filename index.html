@@ -9,20 +9,33 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script>
     tailwind.config = { darkMode: 'class' }
   </script>
   <style>
     .clickable-fig { cursor: pointer; transition: transform 0.12s ease, opacity 0.12s ease; }
     .clickable-fig:hover { transform: scale(1.03); opacity: 0.92; text-decoration: underline; }
-    .heat-card { transition: all 0.2s ease; cursor: pointer; }
-    .heat-card:hover { transform: translateY(-3px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.15); }
+    .heat-card {
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      cursor: pointer;
+      min-height: 54px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      line-height: 1.15;
+    }
+    .heat-card:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 6px 12px -2px rgba(0, 0, 0, 0.18);
+      z-index: 10;
+    }
   </style>
 </head>
 <body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen transition-colors pb-16">
 
   <!-- TOP HEADER -->
-  <header class="sticky top-0 z-30 bg-indigo-900 dark:bg-slate-950 text-white shadow-md">
+  <header id="mainHeader" class="sticky top-0 z-30 bg-indigo-900 dark:bg-slate-950 text-white shadow-md">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-lg sm:text-xl font-bold tracking-tight">CSC Chhattisgarh — 1 GP 1 VLE Live Portal</h1>
@@ -31,13 +44,14 @@
       <div class="flex items-center gap-2 flex-wrap">
         <button onclick="fetchLiveData(true, false)" class="bg-indigo-700 hover:bg-indigo-600 text-xs px-3 py-1.5 rounded-lg font-medium">↻ Sync Now</button>
         <button onclick="fetchLiveData(true, true)" class="bg-amber-600 hover:bg-amber-500 text-xs px-3 py-1.5 rounded-lg font-medium">⚡ Force Live</button>
+        <button onclick="toggleSnapshotMode()" id="snapBtn" class="bg-sky-600 hover:bg-sky-500 text-xs px-3 py-1.5 rounded-lg font-medium">📸 Snap View</button>
         <button onclick="openTab('mapping')" class="bg-emerald-600 hover:bg-emerald-500 text-xs px-3 py-1.5 rounded-lg font-medium">+ Map Vacant GP</button>
         <button onclick="toggleDarkMode()" class="bg-slate-700 hover:bg-slate-600 text-xs px-3 py-1.5 rounded-lg font-medium" id="darkBtn">🌙 Dark</button>
       </div>
     </div>
 
     <!-- NAV TABS -->
-    <div class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto text-xs sm:text-sm">
+    <div id="navTabs" class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto text-xs sm:text-sm">
       <button onclick="openTab('overview')" id="tab-overview" class="tab-btn px-4 py-2 border-b-2 border-white font-semibold">Overview & Heatmap</button>
       <button onclick="openTab('districts')" id="tab-districts" class="tab-btn px-4 py-2 border-b-2 border-transparent text-indigo-200 hover:text-white">District Summary</button>
       <button onclick="openTab('compare')" id="tab-compare" class="tab-btn px-4 py-2 border-b-2 border-transparent text-indigo-200 hover:text-white">Compare Districts</button>
@@ -46,7 +60,7 @@
   </header>
 
   <!-- AUTO-SYNC & % INDICATOR BAR -->
-  <div class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-[96px] sm:top-[100px] z-20">
+  <div id="syncBar" class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-[96px] sm:top-[100px] z-20">
     <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
       <div class="flex items-center gap-2 min-w-[240px] flex-1">
         <span id="syncStageText" class="font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap">Idle</span>
@@ -82,7 +96,7 @@
 
     <!-- TAB 1: OVERVIEW & HEATMAP -->
     <section id="view-overview" class="space-y-5">
-      <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm flex flex-wrap gap-3 items-end">
+      <div id="filterBar" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm flex flex-wrap gap-3 items-end">
         <div>
           <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">District Filter</label>
           <select id="distFilter" onchange="onDistrictChange()" class="bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm min-w-[180px]">
@@ -95,7 +109,7 @@
             <option value="ALL">All Blocks</option>
           </select>
         </div>
-        <div class="ml-auto flex gap-2">
+        <div class="ml-auto flex gap-2 flex-wrap">
           <button onclick="shareCurrentSummaryWhatsApp()" class="bg-green-600 hover:bg-green-500 text-white text-xs px-3 py-2 rounded-lg font-medium">📲 Share WhatsApp Card</button>
           <button onclick="exportFilteredExcel()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs px-3 py-2 rounded-lg font-medium">⬇ Export Excel</button>
         </div>
@@ -130,7 +144,7 @@
       </div>
 
       <!-- DAILY TARGET RUN-RATE CALCULATOR -->
-      <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div id="runRateCard" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 class="text-sm font-bold">🎯 Daily Target Run-Rate Calculator</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400">Mahine ke bache hue dino ke hisaab se required daily transactions</p>
@@ -146,24 +160,25 @@
         </div>
       </div>
 
-      <!-- INTERACTIVE DISTRICT HEATMAP -->
-      <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm">
+      <!-- COMPACT INTERACTIVE DISTRICT HEATMAP -->
+      <div id="heatmapCard" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h2 class="text-sm font-bold">🗺️ Chhattisgarh District Performance Heatmap</h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">Click any district tile to drill down into all GP/VLE records</p>
           </div>
-          <div class="flex items-center gap-3 text-xs">
+          <div class="flex items-center gap-3 text-xs flex-wrap">
             <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> ≥ 70% Active</span>
             <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-amber-400 inline-block"></span> 40–69% Active</span>
             <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-rose-500 inline-block"></span> &lt; 40% Active</span>
+            <button onclick="downloadHeatmapPNG()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs px-2.5 py-1 rounded-lg font-medium">🖼 Save PNG</button>
           </div>
         </div>
-        <div id="heatmapGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5"></div>
+        <div id="heatmapGrid" class="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-11 gap-1.5"></div>
       </div>
 
       <!-- CHART -->
-      <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm">
+      <div id="chartCard" class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm">
         <h2 class="text-sm font-bold mb-2">📊 Top 15 Districts — Mapped vs Active vs Vacant</h2>
         <div class="h-72"><canvas id="distChart"></canvas></div>
       </div>
@@ -303,6 +318,7 @@
     let drillRecords = [];
     let districtStats = [];
     let chartInstance = null;
+    let snapshotMode = false;
 
     const SYNC_STATE = {
       timerId: null,
@@ -609,7 +625,7 @@
     function renderAlertBanner() {
       const lowDists = [...districtStats].sort((a, b) => a.activePct - b.activePct).slice(0, 5);
       if (!lowDists.length) return;
-      document.getElementById('alertBanner').classList.remove('hidden');
+      if (!snapshotMode) document.getElementById('alertBanner').classList.remove('hidden');
       document.getElementById('alertChips').innerHTML = lowDists.map(s => `
         <button onclick="openDistrictDrilldown('${s.district}', 'ALL')" class="bg-red-600 hover:bg-red-700 text-white text-xs px-3 py-1 rounded-full font-medium">
           ${s.district}: ${s.activePct}% Active (${s.vacant} Vacant)
@@ -623,13 +639,31 @@
         if (s.activePct >= 70) color = "bg-emerald-500 text-white";
         else if (s.activePct >= 40) color = "bg-amber-400 text-slate-900";
         return `
-          <div onclick="openDistrictDrilldown('${s.district}', 'ALL')" class="heat-card ${color} rounded-xl p-2.5 text-center shadow-sm">
-            <div class="text-xs font-bold truncate">${s.district}</div>
-            <div class="text-lg font-extrabold leading-tight mt-0.5">${s.activePct}%</div>
-            <div class="text-[10px] opacity-90">${s.active}/${s.total} Active</div>
+          <div onclick="openDistrictDrilldown('${s.district}', 'ALL')" title="${s.district} — ${s.active}/${s.total} Active (${s.activePct}%)" class="heat-card ${color} rounded-md px-1.5 py-1 text-center shadow-sm">
+            <div class="text-[9px] font-bold tracking-tight truncate">${s.district}</div>
+            <div class="text-[13px] font-extrabold leading-none my-0.5">${s.activePct}%</div>
+            <div class="text-[8px] opacity-90 tabular-nums">${s.active}/${s.total}</div>
           </div>
         `;
       }).join('');
+    }
+
+    function toggleSnapshotMode() {
+      snapshotMode = !snapshotMode;
+      ['alertBanner', 'filterBar', 'runRateCard', 'chartCard', 'navTabs', 'syncBar'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', snapshotMode);
+      });
+      document.getElementById('snapBtn').textContent = snapshotMode ? '↩ Full View' : '📸 Snap View';
+    }
+
+    async function downloadHeatmapPNG() {
+      const card = document.getElementById('heatmapCard');
+      const canvas = await html2canvas(card, { scale: 2, backgroundColor: document.documentElement.classList.contains('dark') ? '#1e293b' : '#ffffff' });
+      const link = document.createElement('a');
+      link.download = `CG_Heatmap_${new Date().toISOString().slice(0, 10)}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
     }
 
     function renderChart() {
